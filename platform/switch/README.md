@@ -56,22 +56,21 @@ The fallback app directory is `sdmc:/switch/StarFoxEnhanced`. Generated files
 are not installation requirements; installers must preserve them on update.
 Older builds used SDL's platform preference paths for settings and saves.
 
-### Optional music: provenance, not a redistribution licence
+### Optional music companion
 
 `Starfox-MSU1.PAK` is the optional **MSU-1 soundtrack companion**, not the required
 game data or a ROM. Without it the game uses native SPC music and sound effects.
-The existing companion is published as a separate asset on
-[v0.0.8](https://github.com/kandowontu2/starfox-enhanced/releases/tag/v0.0.8).
+The existing companion is published as a separate asset on v0.0.8:
+[download Starfox-MSU1.PAK](https://github.com/kandowontu2/starfox-enhanced/releases/download/v0.0.8/Starfox-MSU1.PAK)
+(226,198,054 bytes).
 It contains the SunlitSpace542 PCM set (based on Aelieth's Church of Kondo set,
 with additions/remapping), packaged into this project's lossless archive.
 See [credits](../../CREDITS.md#optional-msu-1-music-companion) and
 [the pinned source/rights notice](../../THIRD_PARTY_NOTICES.md#star-fox-msu-1-pcm-set).
 
-The pinned music repository does not provide a standalone licence. This
-project's software licence must not be presented as a licence to the recordings
-or underlying compositions. Store maintainers should keep the soundtrack
-optional/user-supplied and leave its automatic-download URL unset unless they
-have separately confirmed the necessary permissions. The label "Optional MSU-1
+The project maintainer permits redistribution of this published music pack;
+PortZone may link the official download for its optional music input. Retain
+the source attribution and project notices. The label "Optional MSU-1
 soundtrack" avoids confusing it with the game's native/original SPC audio.
 
 ## Audio latency
