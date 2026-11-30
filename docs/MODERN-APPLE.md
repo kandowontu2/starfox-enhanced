@@ -1,6 +1,6 @@
 # MODERN on macOS and iOS (Metal): build and test guide
 
-Status (2026-11-18): **built and checked on Windows only. Nobody has run it on Apple hardware yet.** The Metal shaders have not been through Apple's `metal` compiler either, because this Windows PC has no Metal toolchain. Use this guide to finish the job on a Mac.
+Status (2026-11-29): **All 11 Metal payloads compile with Apple's compiler for both macOS and iOS in source-only CI.** Physical-device graphics correctness, resource bindings and performance have not yet been verified. Use this guide for those device checks.
 
 ## What changed
 
@@ -24,7 +24,7 @@ Status (2026-11-18): **built and checked on Windows only. Nobody has run it on A
 - Xcode 15 or later. On Xcode 26 the Metal toolchain is a separate download: run `xcodebuild -downloadComponent MetalToolchain`. Check that `xcrun metal --version` works.
 - CMake 3.25 or later, Ninja (optional), Python 3 and git, for example from Homebrew: `brew install cmake ninja python`.
 - Game data: `Starfox-Assets.BIN` beside the binary (as on Windows), or a build with `-DSTARFOX_EMBED_RUNTIME_ASSETS=ON`. Copy the `textures/` folder too if you want the HD art.
-- The code: this work is **uncommitted** on Chris's PC (`fourk-main`). Commit and push it first, then check that branch out on the Mac.
+- The code: check out this repository's main branch (or the PR #73 review branch before it is merged). The generated shader payloads are committed; shader compilers are only needed to regenerate them or run the compiler checks.
 
 ## 2. Check the shaders (about 1 minute)
 
@@ -70,7 +70,7 @@ STARFOX_CAPTURE_DIR=caps STARFOX_CAPTURE_START=39 STARFOX_CAPTURE_INTERVAL=1 \
 ./starfox_pc LEVEL1_1
 ```
 
-On Windows, the same scene comes from `cap2.ps1 -Map LEVEL1_1 -Preroll 300 -Frames 40 -Dir <dir> -Start 39`. Flat captures can land a few ticks apart, so compare by eye, not pixel by pixel.
+On Windows, use the same environment overrides with `starfox_pc.exe`. Flat captures can land a few ticks apart, so compare by eye, not pixel by pixel.
 
 ## 5. What to try (each item exercises a different shader)
 
@@ -94,7 +94,7 @@ On Windows, the same scene comes from `cap2.ps1 -Map LEVEL1_1 -Preroll 300 -Fram
 
 ## Known concerns that need Apple hardware
 
-1. **The MSL has never been compiled by Apple's compiler.** Step 2 is the first real check. Everything else so far is structural: slots, entry points, reflection, no fp64 and no auxiliary buffers.
+1. **On-device Metal validation.** Source-only CI runs step 2 against the macOS and iOS SDKs. This catches compiler errors but does not validate runtime resource bindings, output images or device performance; those still need a physical-device test with Metal validation enabled.
 2. **Shader compile time on first use.** SDL compiles MSL source at run time. The scene fragment shader is about 1.5 MB of MSL. Upstream's own `clip_continuous` Metal shader is about 1.7 MB, so this is in line with what already ships, but the first MODERN frame may take seconds. If it is too slow, precompile a `.metallib` at build time (`xcrun metal` plus `metallib`) and load it as `SDL_GPU_SHADERFORMAT_METALLIB`.
 3. **Ray-traced shadows and lights are left enabled on Apple.** They are experimental and off unless DYNAMIC LIGHTING or the environment switches turn them on. I found nothing in them that Metal can't do: a 64-thread compute kernel, 5 buffers, relaxed uint `atomic_fetch_min/max` on device memory (the same pattern MoltenVK uses), and storage-buffer reads in the fragment shader. However, the fragment shader's per-pixel ray loop may be too slow on iPhone and iPad GPUs. If they misbehave, turn them off for Apple in `modern_runtime.cpp` rather than ship them broken.
 4. **On-screen touch buttons on MODERN frames (fixed 2026-11-18).** `ModernRuntime::present` now takes a `before_present` callback. The app uses it to draw the buttons (`Window::draw_touch_controls_over_frame`) in window and safe-area coordinates, as the existing renderer does. This fixes Android too. It was checked on Windows with `STARFOX_TEST_TOUCH_OVERLAY=1`. On a device, check the safe-area placement (notch, home indicator) in portrait and landscape, and that the buttons still respond.

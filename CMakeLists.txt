@@ -2366,8 +2366,6 @@ if(STARFOX_BUILD_TESTS)
         target_link_libraries(
             starfox_runtime_input_tests PRIVATE starfox_core SDL3::SDL3)
         add_test(NAME starfox_runtime_input_tests COMMAND starfox_runtime_input_tests)
-        add_test(NAME starfox_switch_package_tests
-            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_switch_package.py")
         if(NOT CMAKE_CROSSCOMPILING AND NOT WINDOWS_STORE)
             # Exercise the libnx storage policy on a host without a Switch SDK.
             add_executable(starfox_switch_storage_tests
@@ -2677,6 +2675,8 @@ if(STARFOX_BUILD_TESTS)
 
     find_package(Python3 COMPONENTS Interpreter)
     if(Python3_Interpreter_FOUND)
+        add_test(NAME starfox_switch_package_tests
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_switch_package.py")
         add_test(NAME starfox_app_icon_tests
             COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_app_icons.py")
         add_test(NAME starfox_backdrop_compression_tests
