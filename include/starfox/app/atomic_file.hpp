@@ -31,7 +31,14 @@ public:
         try {
             if (path.empty()) return;
             std::error_code error;
+#if defined(__SWITCH__)
+            // libnx understands sdmc:/ as a device root; std::filesystem's
+            // POSIX absolute() would prepend the working directory to it.
+            destination_ = path.generic_string().starts_with("sdmc:/")
+                ? path.lexically_normal() : std::filesystem::absolute(path, error);
+#else
             destination_ = std::filesystem::absolute(path, error);
+#endif
             if (error || !regular_or_missing(destination_)) return;
             std::filesystem::create_directories(destination_.parent_path(), error);
             if (error) return;

@@ -144,7 +144,13 @@ std::filesystem::path legacy_bundle_directory;
 #endif
 
 std::filesystem::path desktop_data_directory() {
-#if defined(STARFOX_UWP) || defined(__ANDROID__) || defined(SDL_PLATFORM_IOS) || defined(SDL_PLATFORM_VITA) || defined(__SWITCH__) || defined(STARFOX_PS5)
+#if defined(__SWITCH__)
+    // libnx device-prefixed paths are not POSIX absolute paths. Keep saves
+    // and settings with the launched NRO, including renamed app folders.
+    return portable_directory.empty()
+        ? std::filesystem::path{"sdmc:/switch/StarFoxEnhanced"}
+        : portable_directory;
+#elif defined(STARFOX_UWP) || defined(__ANDROID__) || defined(SDL_PLATFORM_IOS) || defined(SDL_PLATFORM_VITA) || defined(STARFOX_PS5)
     return {};
 #else
     if (!portable_directory.empty()) return portable_directory;
@@ -316,7 +322,11 @@ std::filesystem::path single_instance_lock_path() {
 }
 
 void set_portable_data_directory(const std::filesystem::path& directory) {
-#if defined(STARFOX_UWP) || defined(__ANDROID__) || defined(SDL_PLATFORM_IOS) || defined(SDL_PLATFORM_VITA) || defined(__SWITCH__) || defined(STARFOX_PS5)
+#if defined(__SWITCH__)
+    if (!directory.generic_string().starts_with("sdmc:/"))
+        throw std::invalid_argument{"Switch data directory must use an sdmc:/ path"};
+    portable_directory = directory.lexically_normal();
+#elif defined(STARFOX_UWP) || defined(__ANDROID__) || defined(SDL_PLATFORM_IOS) || defined(SDL_PLATFORM_VITA) || defined(STARFOX_PS5)
     static_cast<void>(directory);
 #else
     if (directory.empty() || !directory.is_absolute()) {

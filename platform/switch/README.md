@@ -14,6 +14,66 @@ beside the NRO. For the packaged folder, that is:
 The application never contains a retail ROM. The optional MSU-1 companion can
 also be copied beside the NRO as `Starfox-MSU1.PAK`.
 
+Use full-memory Homebrew Menu (title takeover, holding **R** while launching
+a game), not the Album applet. The supported launch mode is full memory;
+the NRO's file size alone does not describe its runtime memory requirement.
+
+## PortZone / store installation
+
+PortZone maintains its install metadata in its own repository; a top-level
+`portzone.json` here is neither required nor read. Its install step can select
+the release asset ending in `-switch-homebrew.zip`, extract the archive prefix
+`dist/StarFoxEnhanced-switch/switch/` to `sdmc:/switch`, and launch:
+
+`sdmc:/switch/StarFoxEnhanced/StarFoxEnhanced.nro`
+
+The current source stages the README, asset-builder guide, credits and notices
+inside the app folder as well as at the archive root. App-folder-only installs
+therefore retain them. Older releases (including 0.0.8.8.3) have those documents
+only outside the `switch/` subtree; this packaging improvement applies to the
+next build, not retroactively to already published archives.
+
+For current source, the folder layout is:
+
+```text
+switch/StarFoxEnhanced/
+  StarFoxEnhanced.nro
+  Starfox-Assets.BIN       player-provided, required; made on a PC
+  Starfox-MSU1.PAK         optional music companion
+  pregame.cfg             generated settings
+  input-bindings.cfg      generated controller bindings
+  hud-layout.cfg          generated HUD layout
+  touch-layout.cfg        generated if a touch layout is saved
+  starfox-ex.srm          generated EX save RAM
+  states/                 generated save states
+  README.md, ASSET_BUILDER.md, CREDITS.md, THIRD_PARTY_NOTICES.md
+  licenses/
+```
+
+Settings and saves use the launched NRO's directory, including renamed app
+folders; existing legacy settings are migrated without overwriting new files.
+The fallback app directory is `sdmc:/switch/StarFoxEnhanced`. Generated files
+are not installation requirements; installers must preserve them on update.
+Older builds used SDL's platform preference paths for settings and saves.
+
+### Optional music: provenance, not a redistribution licence
+
+`Starfox-MSU1.PAK` is the optional **MSU-1 soundtrack companion**, not the required
+game data or a ROM. Without it the game uses native SPC music and sound effects.
+The existing companion is published as a separate asset on
+[v0.0.8](https://github.com/kandowontu2/starfox-enhanced/releases/tag/v0.0.8).
+It contains the SunlitSpace542 PCM set (based on Aelieth's Church of Kondo set,
+with additions/remapping), packaged into this project's lossless archive.
+See [credits](../../CREDITS.md#optional-msu-1-music-companion) and
+[the pinned source/rights notice](../../THIRD_PARTY_NOTICES.md#star-fox-msu-1-pcm-set).
+
+The pinned music repository does not provide a standalone licence. This
+project's software licence must not be presented as a licence to the recordings
+or underlying compositions. Store maintainers should keep the soundtrack
+optional/user-supplied and leave its automatic-download URL unset unless they
+have separately confirmed the necessary permissions. The label "Optional MSU-1
+soundtrack" avoids confusing it with the game's native/original SPC audio.
+
 ## Audio latency
 
 The current source requests a 512-frame AUDOUT period (about 10.7 ms at

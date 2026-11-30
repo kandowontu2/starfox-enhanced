@@ -1449,10 +1449,12 @@ std::string copy_msu1_pack(const std::string& source,
     if (error.empty() && !starfox::audio::Msu1Pack{partial}.available())
         error = "the file is not a complete Starfox-MSU1.PAK";
     if (error.empty()) {
-        std::filesystem::remove(destination, ignored);
-        std::error_code renamed;
-        std::filesystem::rename(partial, destination, renamed);
-        if (renamed) error = "unable to move the pack into place: " + renamed.message();
+        // Replace only after validation, without deleting the working pack
+        // first. SDL handles replacement on Windows as well as POSIX hosts.
+        const auto from = partial.u8string(), to = destination.u8string();
+        if (!SDL_RenamePath(reinterpret_cast<const char*>(from.c_str()),
+                reinterpret_cast<const char*>(to.c_str())))
+            error = std::string{"unable to move the pack into place: "} + SDL_GetError();
     }
     if (!error.empty()) std::filesystem::remove(partial, ignored);
     return error;

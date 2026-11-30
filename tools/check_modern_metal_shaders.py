@@ -46,7 +46,9 @@ def main():
     subprocess.run([sys.executable, str(root / 'tools/generate_modern_shaders.py'), '--check'], check=True)
     sdks = args.sdk or list(STANDARDS)
     failures = 0
-    with tempfile.TemporaryDirectory(prefix='starfox-modern-metal-') as temporary:
+    scratch = root / 'build/validation/active'
+    scratch.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=scratch, prefix='starfox-modern-metal-') as temporary:
         output = args.output_directory or Path(temporary)
         output.mkdir(parents=True, exist_ok=True)
         for name, entry, source in payloads(root):

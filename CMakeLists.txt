@@ -2366,6 +2366,16 @@ if(STARFOX_BUILD_TESTS)
         target_link_libraries(
             starfox_runtime_input_tests PRIVATE starfox_core SDL3::SDL3)
         add_test(NAME starfox_runtime_input_tests COMMAND starfox_runtime_input_tests)
+        add_test(NAME starfox_switch_package_tests
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_switch_package.py")
+        if(NOT CMAKE_CROSSCOMPILING AND NOT WINDOWS_STORE)
+            # Exercise the libnx storage policy on a host without a Switch SDK.
+            add_executable(starfox_switch_storage_tests
+                tests/switch_storage_tests.cpp src/app/runtime_input.cpp)
+            target_compile_definitions(starfox_switch_storage_tests PRIVATE __SWITCH__=1)
+            target_link_libraries(starfox_switch_storage_tests PRIVATE starfox_core SDL3::SDL3)
+            add_test(NAME starfox_switch_storage_tests COMMAND starfox_switch_storage_tests)
+        endif()
         if(NOT WINDOWS_STORE AND NOT ANDROID AND NOT SWITCH AND NOT VITA AND NOT IOS)
             add_executable(starfox_controller_check tools/check_controller_route.cpp src/app/runtime_input.cpp)
             target_link_libraries(starfox_controller_check PRIVATE starfox_core SDL3::SDL3)

@@ -32,6 +32,21 @@ void check_atomic_files() {
         require(!file.commit() && !file.write("stale"), "committed transaction was reused");
     }
     const auto original = atomic_file_bytes(path);
+    {
+        // The music importer must replace a validated staged pack without
+        // deleting the installed pack first. Exercise the real SDL primitive.
+        const auto staged = root / "music.partial", installed = root / "music.pak";
+        { AtomicFile file{installed}; require(file.write("old pack") && file.commit(), "old pack fixture failed"); }
+        { AtomicFile file{staged}; require(file.write("new pack") && file.commit(), "staged pack fixture failed"); }
+        const auto from = staged.u8string(), to = installed.u8string();
+        require(SDL_RenamePath(reinterpret_cast<const char*>(from.c_str()),
+            reinterpret_cast<const char*>(to.c_str())), "SDL did not replace the installed pack");
+        require(atomic_file_bytes(installed) == "new pack", "pack replacement lost its contents");
+        require(!SDL_RenamePath(reinterpret_cast<const char*>(from.c_str()),
+            reinterpret_cast<const char*>(to.c_str())) && atomic_file_bytes(installed) == "new pack",
+            "failed pack replacement damaged the installed pack");
+        require(std::filesystem::remove(installed), "pack fixture cleanup failed");
+    }
     const auto no_temporaries = [&] {
         const auto count = std::distance(std::filesystem::directory_iterator{root},
             std::filesystem::directory_iterator{});

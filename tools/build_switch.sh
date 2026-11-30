@@ -17,11 +17,6 @@ cmake -S "${source_root}" -B "${build_root}" -G Ninja \
 cmake --build "${build_root}" --target starfox_pc
 cmake --build "${build_root}" --target starfox_pc_nro
 
-mkdir -p "${dist_root}/switch/StarFoxEnhanced"
-cp "${build_root}/StarFoxEnhanced.nro" \
-    "${dist_root}/switch/StarFoxEnhanced/StarFoxEnhanced.nro"
-cp "${source_root}/platform/switch/README.md" "${dist_root}/README.md"
-cp "${source_root}/platform/mobile/ASSET_BUILDER.md" \
-    "${dist_root}/ASSET_BUILDER.md"
-cp "${source_root}/CREDITS.md" "${source_root}/THIRD_PARTY_NOTICES.md" "${dist_root}/"
-cp "${source_root}/tools/package_switch_nsp.ps1" "${dist_root}/"
+python3 "${source_root}/tools/stage_switch_package.py" \
+    --source-root "${source_root}" --nro "${build_root}/StarFoxEnhanced.nro" \
+    --destination "${dist_root}"
