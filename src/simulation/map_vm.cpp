@@ -95,6 +95,18 @@ MapVm::MapVm(
     MapDatabase database,
     ObjectPool& objects,
     const assets::SymbolMap* symbols)
+    : MapVm(rom, database, objects, symbols, false) {}
+
+MapVm::MapVm(
+    const assets::RomImage& rom,
+    MapDatabase database,
+    ObjectPool& objects,
+    const assets::SymbolMap* symbols,
+    bool execution_diagnostics)
+    : MapVm(rom,database,objects,symbols,execution_diagnostics,ExecutionPolicy::AllowInterpreter) {}
+
+MapVm::MapVm(const assets::RomImage& rom,MapDatabase database,ObjectPool& objects,
+    const assets::SymbolMap* symbols,bool execution_diagnostics,ExecutionPolicy policy)
     : rom_(&rom),
       database_(database),
       state_symbols_(symbols),
@@ -142,7 +154,8 @@ MapVm::MapVm(
       map_addresses_address_(symbol_or(symbols, "MAPADDRS", kOriginalMapAddresses)),
       number_map_loops_address_(symbol_or(symbols, "NUMMAPLOOPS", kOriginalNumberMapLoops)),
       map_bank_address_(symbol_or(symbols, "MAPBANK", kOriginalMapBank)),
-      cpu_(rom, symbols) {
+      cpu_(rom, symbols, policy) {
+    cpu_.set_execution_diagnostics(execution_diagnostics);
     if (object_size_ != 56U && object_size_ != 57U) {
         throw std::runtime_error{"unsupported native object record size"};
     }
@@ -188,7 +201,7 @@ std::vector<std::uint8_t> MapVm::save_state() const {
 
 void MapVm::load_state(std::span<const std::uint8_t> bytes) {
     const auto payload=state::unpack(bytes,0x4d415001U,assets::crc32(rom_->bytes()));
-    MapVm restored{*rom_,database_,*objects_,state_symbols_};
+    MapVm restored{*rom_,database_,*objects_,state_symbols_,false,execution_policy()};
     // Diagnostic condition callbacks are process-local configuration. Keep
     // them bound rather than trying to persist executable closures.
     restored.conditions_=conditions_;

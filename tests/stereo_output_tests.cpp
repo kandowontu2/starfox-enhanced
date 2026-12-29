@@ -16,6 +16,37 @@ void require(bool condition,const std::source_location where=std::source_locatio
 int main() {
     {
         using namespace starfox::render;
+        GpuSceneRecording recording;recording.reset(4,2);
+        RasterCommands pending;pending.reset(4,2);
+        const auto add=[&](unsigned x,unsigned colour,PixelLayer layer) {
+            RasterCommand command;command.left=int(x);command.right=int(x+1);command.top=0;command.bottom=1;
+            command.even=command.odd=std::uint8_t(colour);command.tag=std::uint8_t(layer);pending.add(command);
+        };
+        add(0,17,PixelLayer::three_d);recording.finish(pending);
+        add(1,17,PixelLayer::textured_geometry);recording.flush_emissive(pending);
+        add(2,99,PixelLayer::two_d);recording.finish(pending);recording.flush_emissive(pending);
+        require(recording.draws().size()==3 && pending.commands.empty() && pending.width()==4 && pending.height()==2);
+        for(unsigned i=0;i<3;++i) {
+            const auto& draw=std::get<GpuRasterDraw>(recording.draws()[i]);
+            require(draw.emissive==(i==1) && draw.commands->commands.size()==1);
+            require(!draw.surface_metadata && draw.gpu_binning);
+        }
+        const auto resized=resize_scene_raster(recording.draws(),4,2);
+        require(resized && std::get<GpuRasterDraw>((*resized)[1]).emissive
+            && !std::get<GpuRasterDraw>((*resized)[0]).emissive);
+        Framebuffer pixels(4,2);pixels.enable_layer_tags(true);recording.replay(pixels,nullptr);
+        require(pixels.pixels()==std::vector<std::uint8_t>({17,17,99,0,0,0,0,0}));
+        require(pixels.layer_stored(1,0)==PixelLayer::world_geometry && pixels.layer_stored(2,0)==PixelLayer::two_d);
+        add(0,8,PixelLayer::three_d);pending.commands.back().has_surface=2;
+        recording.finish(pending);
+        require(!std::get<GpuRasterDraw>(recording.draws().back()).surface_metadata);
+        add(0,8,PixelLayer::three_d);add(1,7,PixelLayer::three_d);
+        pending.commands.back().has_surface=3;
+        recording.finish(pending);
+        require(std::get<GpuRasterDraw>(recording.draws().back()).surface_metadata);
+    }
+    {
+        using namespace starfox::render;
         starfox::assets::Shape shape;shape.vertices={{-1,-1,0},{1,-1,0},{0,1,0},{2,2,0}};
         shape.faces={{-1,0,{0,0,1},{0,1,2,3}}, {-1,0,{0,0,1},{0,1}}};shape.colour_words={0x11};
         GpuModelDraw caster;caster.shape=&shape;caster.pose.continuous_geometry=true;caster.ray_geometry=true;

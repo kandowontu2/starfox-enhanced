@@ -30,6 +30,17 @@ Portal's File Explorer, and the game will continue automatically. Settings,
 controller/keyboard choices, HUD layouts, and any rebuilt asset companion are
 saved below LocalState by the app.
 
+Star Fox 2 uses the optional `Starfox2-Assets.BIN` in that same `LocalState`
+root. Create it on a PC from your own supported Star Fox 2 cartridge dump:
+
+```text
+starfox_asset_builder --starfox2 "Star Fox 2.sfc" Starfox2-Assets.BIN
+```
+
+Upload the resulting file through Device Portal before launch, then select
+Star Fox 2 from EXPERIENCE. Original and EX still require `Starfox-Assets.BIN`;
+the Star Fox 2 companion does not replace it. Xbox has no native ROM picker.
+
 If the console returns to Home during launch, retrieve
 `StarFoxEnhanced-startup.log` from the LocalState root and include it with the
 bug report, along with the Xbox model and installed four-part package version.

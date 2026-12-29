@@ -6,6 +6,7 @@
 #include "starfox/render/calibrated_game_scene_fx.hpp"
 #include "starfox/render/camera_response.hpp"
 #include "starfox/render/environment_effects.hpp"
+#include "starfox/render/emissive_shapes.hpp"
 #include "starfox/vr/source_models.hpp"
 #include "starfox/vr/source_sprites.hpp"
 #include "starfox/vr/enhanced_landscape.hpp"
@@ -125,7 +126,7 @@ void append_calibrated_host_ui(CalibratedGameFrame& frame,const Framebuffer& bit
 struct CalibratedGameScene::State {
     const assets::RomImage& rom;const assets::SymbolMap& symbols;
     vr::SourceModels models;vr::EnhancedLandscape landscape;ScaledTextRenderer text;
-    std::unordered_set<std::uint16_t> emissive;
+    std::unordered_set<std::uint16_t> unlit,beams;
     std::unordered_map<std::uint16_t,std::string_view> ground_names;
     std::shared_ptr<const vr::GameSceneSnapshot> ground_source;
     std::array<std::uint8_t,256> ground_regions{};
@@ -146,7 +147,7 @@ struct CalibratedGameScene::State {
             return;
         }
         const auto inputs=calibrated_scene_fx_inputs(frame,models.source_interpolation_rules(false),
-            [&](unsigned shape){return emissive.contains(std::uint16_t(shape));},
+            [&](unsigned shape){return beams.contains(std::uint16_t(shape));},
             [&](std::uint32_t strategy){return models.source_centre_scale(scene,strategy,false);});
         const bool reset=!fx_source || fx_host_epoch!=settings.history_epoch || fx_source->scene_epoch!=scene.scene_epoch
             || fx_source->flow!=scene.flow || timing::camera_transform_is_discontinuous(fx_source->camera,scene.camera);
@@ -163,13 +164,8 @@ struct CalibratedGameScene::State {
         scene_fx=std::move(next);fx_source=frame.current;fx_host_epoch=settings.history_epoch;fx_epoch=epoch;
     }
     State(const assets::RomImage& r,const assets::SymbolMap& s)
-        :rom(r),symbols(s),models(r,s,true,false,false),landscape(s),text(r,s) {
-        // Exact source shape headers, matching the flat renderer's policy.
-        // Do not match similarly named face/vertex symbols in another bank.
-        for(const auto* name:{"LASERLINE","LASER_0","ELASER2","ELASER2_S2","ELASER2A",
-                "PLAYERBEAM","RINGLASER","OVALBEAM","BOSS_8_0"})
-            for(const auto address:s.find(name)) if(address>=0x8000U && address<=0xffffU)
-                emissive.insert(static_cast<std::uint16_t>(address));
+        :rom(r),symbols(s),models(r,s,true,false,false),landscape(s),text(r,s),
+         unlit(unlit_model_shapes(s)),beams(light_beam_shapes(s)) {
         const auto lists=s.find("BGLISTS");
         if(!lists.empty()) for(const auto name:{"BG_2_3A","BG_3_5","BG_7_2","BG_5_5","BG_6_4","BG_6_5","BG_6_6",
                 "BG_5_1","BG_6_1","BG_7_1"}) {
@@ -303,7 +299,7 @@ CalibratedGameFrame CalibratedGameScene::assemble(std::shared_ptr<const vr::Game
             const auto object=std::find_if(scene.objects.begin(),scene.objects.end(),
                 [key](const auto& item){return item.handle==key;});
             if(object==scene.objects.end()) throw std::runtime_error("Calibrated model lacks source caster identity");
-            caster=!state_->emissive.contains(object->object.shape);
+            caster=!state_->unlit.contains(object->object.shape);
         }
         frame.draws.push_back({std::move(p),layer,blend,depth,key,caster,after_rays,
             layer==CalibratedGameLayer::world && !after_rays});

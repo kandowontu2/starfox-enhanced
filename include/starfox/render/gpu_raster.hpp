@@ -20,6 +20,9 @@ struct GpuRasterDispatchInfo {
 // alternate palette index, not a layer tag. The selected index stays in byte 0
 // so original-resolution indexed readback is unchanged.
 inline constexpr std::uint8_t gpu_pixel_layer(std::uint32_t value) noexcept {
+    // Preserve unlit ownership when a resident beam is read back for PPU
+    // composition. The dither-pair byte must not turn it into a lit receiver.
+    if(value&(1U<<29U))return static_cast<std::uint8_t>(PixelLayer::world_geometry);
     return (value&0x80000000U)?0:std::uint8_t(value>>8);
 }
 // Highest render scale the GPU scene path accepts (GPU FAST 10x).
@@ -102,8 +105,11 @@ public:
     // prepared_row_bins skips CPU bin rebuilding: the caller must have called
     // bin_rows() and keep every source array immutable through this call.
     // GPU binning does not mutate source row tables and ignores that flag.
+    // Reuse only after a previous draw in this command buffer has been
+    // consumed by an ordered merge into independent scene storage.
     GpuRasterOutput enqueue_commands(void* device,void* command,RasterCommands&,
-        bool surface_metadata=false,bool gpu_binning=false,std::array<std::uint32_t,2> raster_size={},std::array<float,2> raster_jitter={},bool prepared_row_bins=false);
+        bool surface_metadata=false,bool gpu_binning=false,std::array<std::uint32_t,2> raster_size={},std::array<float,2> raster_jitter={},bool prepared_row_bins=false,
+        bool reuse_consumed_outputs=false);
     // With pixel_coverage=true, packed bit 26 marks every geometry write,
     // including palette index zero. Used when merging separate model layers.
     [[nodiscard]] GpuRasterOutput resident_output() const;

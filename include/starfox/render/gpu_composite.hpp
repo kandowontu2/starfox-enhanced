@@ -32,6 +32,13 @@ class GpuComposite {
 public:
     GpuComposite();
     ~GpuComposite();
+    // Compile on a cold device without submitting a frame or replacing live state.
+    void prewarm_pipeline(void* device) noexcept;
+    // Cold loading only: finish a real composition and retain its allocations.
+    // Synthetic output is returned for same-device consumers, hidden from
+    // output(), and never downloaded. Existing frame storage is left alone.
+    GpuCompositeOutput prewarm_resident(const GpuRasterOutput&,std::uint32_t source_scale,
+        const Framebuffer&,const LayerCompositeSettings&,std::span<const Rgba8>) noexcept;
     // Opt-in only when all producers/consumers submit on this device's ordered
     // queue before its next compose. Staging is cycled; pending fences are
     // retained in a bounded queue. Readbacks/teardown still wait. Never use
@@ -52,7 +59,13 @@ public:
         // Optional source reference size and independent output size, in pixels.
         // CPU retains reference dimensions; late/background may independently
         // use reduced dimensions and are sampled directly into the output.
-        std::array<std::uint32_t,4> raster_mapping={},std::array<float,2> cpu_jitter={});
+        std::array<std::uint32_t,4> raster_mapping={},std::array<float,2> cpu_jitter={},
+        // Optional final logical-screen SF2 model colour descriptors. One
+        // word per (stored_width/draw_scale)*(stored_height/draw_scale) pixel:
+        // BGR555 fixed colour [0:14], math [15], subtract [16], half [17],
+        // clip [18], display brightness [19:22]. Requires normal composition,
+        // no MSAA/jitter, and output dimensions equal to the CPU extent.
+        std::span<const std::uint32_t> model_colour_math={});
     // Compose another view with EXACTLY the owner's already-submitted CPU
     // pixels, tags, coverage masks and palette. No host image is accepted here:
     // this is not a pointer-identity cache of potentially changed CPU data.
@@ -73,7 +86,8 @@ public:
     // CPU image bytes submitted on the most recent successful composition.
     // Palette uploads are independent and are not included.
     std::size_t last_cpu_upload_bytes() const noexcept;
-    // Palette bytes submitted on the most recent successful composition.
+    // Palette and optional model-colour-math bytes submitted on the most
+    // recent successful composition.
     std::size_t last_palette_upload_bytes() const noexcept;
     bool readback(Framebuffer&,std::vector<std::uint8_t>& rgba,SurfaceBuffer* = nullptr);
     // Diagnostic/reference bridge only; the production blur should consume

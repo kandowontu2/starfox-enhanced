@@ -16,6 +16,10 @@ namespace {
 
 using detail::wrap_tilemap_coordinate;
 
+int source_scroll(const simulation::SnesPpuState& ppu,unsigned index,int row,int fallback) noexcept {
+    return ppu.source_scroll_enabled ? ppu.source_scroll[index][std::clamp(row,0,223)] : fallback;
+}
+
 // Row-band approach suggested by mtoensing/sternenfuchs (issue #13).
 // Each participant keeps its own decoder caches across claimed bands. The
 // counter balances detailed ground rows against inexpensive sky rows without
@@ -222,7 +226,130 @@ void draw_tile_scanline(const simulation::SnesPpuState& ppu, Framebuffer& target
     }
 }
 
+// Mode 2 obtains each eight-pixel column's scroll from BG3. SF2 swaps
+// the bitmap and scenery planes, so its intro nebula needs these offsets
+// on BG1 as well as on BG2. Source HDMA also changes the BG3 table row.
+void draw_source_mode2(const simulation::SnesPpuState& ppu, Framebuffer& target,
+    unsigned layer, TilePriorityPass priority, int origin, bool extend,
+    unsigned inset, bool transparent_black,std::span<const std::uint16_t> vertical_offsets={},
+    std::span<const std::uint16_t> horizontal_offsets={}) noexcept {
+    const bool second = layer == 1U;
+    const auto size = second ? ppu.bg2_screen_size : ppu.bg1_screen_size;
+    const bool large = second ? ppu.bg2_tile_size_16 : ppu.bg1_tile_size_16;
+    const unsigned shift = large ? 4U : 3U;
+    const int width = int((size & 1U ? 64U : 32U) << shift);
+    const int height = int((size & 2U ? 64U : 32U) << shift);
+    const auto screen = second ? ppu.bg2_screen_base : ppu.bg1_screen_base;
+    const auto characters = second ? ppu.bg2_character_base : ppu.bg1_character_base;
+    const unsigned pages = size & 1U ? 2U : 1U;
+    const unsigned opt_shift = ppu.bg3_tile_size_16 ? 4U : 3U;
+    const int opt_width = int((ppu.bg3_screen_size & 1U ? 64U : 32U) << opt_shift);
+    const int opt_height = int((ppu.bg3_screen_size & 2U ? 64U : 32U) << opt_shift);
+    const unsigned opt_pages = ppu.bg3_screen_size & 1U ? 2U : 1U;
+    const unsigned enable = 0x2000U << layer;
+    const int first = extend ? 0 : std::max(0, origin + int(std::min(inset, 128U)));
+    const int final = extend ? int(target.width())
+        : std::min(int(target.width()), origin + 256 - int(std::min(inset, 128U)));
+    const auto offset_word = [&](int x, int y,unsigned axis) {
+        const unsigned tx = unsigned(wrap_tilemap_coordinate(x, opt_width)) >> opt_shift;
+        const unsigned ty = unsigned(wrap_tilemap_coordinate(y, opt_height)) >> opt_shift;
+        const auto slot=((tx >> 5U) + (ty >> 5U) * opt_pages) * 1024U
+            + (ty & 31U) * 32U + (tx & 31U);
+        if(axis && slot<vertical_offsets.size())return vertical_offsets[slot];
+        if(!axis && slot<horizontal_offsets.size())return horizontal_offsets[slot];
+        return vram_word(ppu,ppu.bg3_screen_base+slot);
+    };
+    for (unsigned y = 0; y < target.height(); ++y) {
+        const int scroll_x = source_scroll(ppu, layer * 2U, int(y), second ? ppu.bg2_scroll_x : ppu.bg1_scroll_x);
+        const int scroll_y = source_scroll(ppu, layer * 2U + 1U, int(y), second ? ppu.bg2_scroll_y : ppu.bg1_scroll_y);
+        const int opt_x = source_scroll(ppu, 4U, int(y), ppu.bg3_scroll_x);
+        const int opt_y = source_scroll(ppu, 5U, int(y), ppu.bg3_scroll_y);
+        const int sample_y = mosaic_coordinate(int(y), ppu.mosaic, std::uint8_t(1U << layer));
+        struct OffsetLine { double intercept{}, slope{}; unsigned count{}; } fitted[2];
+        if (extend) for (unsigned axis = 0; axis < 2; ++axis) {
+            double sum_x{}, sum_y{}, sum_xx{}, sum_xy{};
+            int previous{}, unwrapped{};
+            for (unsigned column = 0; column < 31; ++column) {
+                const auto value = offset_word(opt_x + int(column * 8), opt_y + int(axis * 8),axis);
+                if (!(value & enable)) continue;
+                const int raw = value & 1023U;
+                int delta = (raw - previous) & 1023;
+                if (delta > 511) delta -= 1024;
+                unwrapped = fitted[axis].count ? unwrapped + delta : raw;
+                previous = raw;
+                const double cx = column, cy = unwrapped;
+                sum_x += cx; sum_y += cy; sum_xx += cx * cx; sum_xy += cx * cy;
+                ++fitted[axis].count;
+            }
+            const double count = fitted[axis].count, denominator = count * sum_xx - sum_x * sum_x;
+            if (count) {
+                fitted[axis].slope = denominator ? (count * sum_xy - sum_x * sum_y) / denominator : 0;
+                fitted[axis].intercept = (sum_y - fitted[axis].slope * sum_x) / count;
+            }
+        }
+        const auto offset = [&](int column, unsigned axis) {
+            if (!extend || (column >= 0 && column <= 240)) {
+                const auto word=unsigned(offset_word(opt_x + column, opt_y + int(axis * 8),axis));
+                // The first offset is disabled underneath SF2's left guard.
+                // Continue the other 30 enabled columns through that gap.
+                if (!extend || column!=0 || (word&enable) || fitted[axis].count!=30)
+                    return word;
+            }
+            const auto& fit = fitted[axis];
+            return fit.count ? enable | (unsigned(int(std::lround(fit.intercept
+                + fit.slope * (double(column) / 8.0)))) & 1023U) : 0U;
+        };
+        for (int x = first; x < final;) {
+            const int logical_x = mosaic_coordinate(x - origin, ppu.mosaic, std::uint8_t(1U << layer));
+            int horizontal = scroll_x, vertical = scroll_y;
+            // The first partially visible tile has no preceding BG3 fetch.
+            if (extend || logical_x >= 8 - (scroll_x & 7) || logical_x < 0) {
+                const int column = ((logical_x + (scroll_x & 7)) & ~7) - 8;
+                const auto h = offset(column, 0), v = offset(column, 1);
+                if (h & enable) horizontal = (h & (horizontal_offsets.empty()?0x03f8U:0x03ffU)) + (scroll_x & 7);
+                if (v & enable) vertical = (v & 0x03ffU) + 1;
+            }
+            const int sy = wrap_tilemap_coordinate(sample_y + vertical, height);
+            if (!(ppu.mosaic & (1U << layer))) {
+                // BG3 supplies a single offset pair until the next fetch
+                // boundary, even in the negative-X widescreen margin. The
+                // shifted source tile can change sooner (interpolated low
+                // bits), so let draw_tile_scanline split it independently.
+                const int remaining = 8 - ((logical_x + (scroll_x & 7)) & 7);
+                const int next = std::min(final, x + remaining);
+                draw_tile_scanline<4>(ppu, target, priority, screen, characters, pages,
+                    large, width, sy, horizontal, origin, unsigned(x), unsigned(next), y,
+                    transparent_black);
+                x = next;
+                continue;
+            }
+            const int destination = x++;
+            const int sx = wrap_tilemap_coordinate(logical_x + horizontal, width);
+            const unsigned tx = unsigned(sx) >> shift, ty = unsigned(sy) >> shift;
+            const auto tile = vram_word(ppu, screen + ((tx >> 5U) + (ty >> 5U) * pages) * 1024U
+                + (ty & 31U) * 32U + (tx & 31U));
+            if (!selected_priority(tile, priority)) continue;
+            const auto sample = tile_sample(tile, sx, sy, large);
+            const auto ink = tile_pixel_4bpp(ppu, characters, sample.tile, sample.x, sample.y);
+            const auto colour = std::uint8_t(((tile >> 10U) & 7U) * 16U + ink);
+            if (ink && !(transparent_black && !(ppu.cgram[colour] & 32767U)))
+                target.set(destination, int(y), colour);
+        }
+    }
+}
+
 } // namespace
+
+void draw_mode2_scenery(const simulation::SnesPpuState& ppu,Framebuffer& target,unsigned layer,
+    TilePriorityPass priority,int origin,bool extend,std::span<const std::uint16_t> vertical_offsets) noexcept {
+    draw_source_mode2(ppu,target,layer,priority,origin,extend,0,false,vertical_offsets);
+}
+
+void draw_mode2_scenery(const simulation::SnesPpuState& ppu,Framebuffer& target,unsigned layer,
+    TilePriorityPass priority,int origin,bool extend,std::span<const std::uint16_t> vertical_offsets,
+    std::span<const std::uint16_t> horizontal_offsets) noexcept {
+    draw_source_mode2(ppu,target,layer,priority,origin,extend,0,false,vertical_offsets,horizontal_offsets);
+}
 
 std::uint8_t tunnel_border_index(const simulation::SnesPpuState& ppu,
     unsigned screen_y,unsigned screen_x) noexcept {
@@ -289,6 +416,11 @@ void BackgroundRenderer::draw_bg1(
     if ((ppu.main_screen & 0x01U) == 0U
         || (ppu.background_mode != 1U && ppu.background_mode != 2U
             && ppu.background_mode != 3U)) return;
+    if (ppu.source_scroll_enabled && ppu.background_mode == 2U) {
+        draw_source_mode2(ppu, target, 0U, priority, horizontal_origin,
+            extend_horizontal, horizontal_inset, transparent_cgram_black);
+        return;
+    }
     const auto width_tiles = (ppu.bg1_screen_size & 1U) != 0U ? 64U : 32U;
     const auto height_tiles = (ppu.bg1_screen_size & 2U) != 0U ? 64U : 32U;
     const auto pages_wide = width_tiles / 32U;
@@ -305,8 +437,10 @@ void BackgroundRenderer::draw_bg1(
             if(x<((inset+step-1)/step)*step
                 || x>=std::min(256,((256-inset+step-1)/step)*step)) return false;
         }
-        x=wrap_tilemap_coordinate(mosaic_coordinate(x,ppu.mosaic,1)+ppu.bg1_scroll_x,width_pixels);
-        y=wrap_tilemap_coordinate(mosaic_coordinate(y,ppu.mosaic,1)+ppu.bg1_scroll_y,height_pixels);
+        const auto scroll_x=source_scroll(ppu,0,y,ppu.bg1_scroll_x);
+        const auto scroll_y=source_scroll(ppu,1,y,ppu.bg1_scroll_y);
+        x=wrap_tilemap_coordinate(mosaic_coordinate(x,ppu.mosaic,1)+scroll_x,width_pixels);
+        y=wrap_tilemap_coordinate(mosaic_coordinate(y,ppu.mosaic,1)+scroll_y,height_pixels);
         const unsigned tx=unsigned(x)>>tile_shift,ty=unsigned(y)>>tile_shift;
         const auto tile=vram_word(ppu,ppu.bg1_screen_base
             +((tx>>5)+(ty>>5)*pages_wide)*1024+(ty&31)*32+(tx&31));
@@ -319,10 +453,12 @@ void BackgroundRenderer::draw_bg1(
         return ink && !(transparent_cgram_black && !(ppu.cgram[index]&32767));
     };
     for (std::uint32_t screen_y = 0; screen_y < target.height(); ++screen_y) {
+        const auto scroll_x=source_scroll(ppu,0,int(screen_y),ppu.bg1_scroll_x);
+        const auto scroll_y=source_scroll(ppu,1,int(screen_y),ppu.bg1_scroll_y);
         const auto sample_y = mosaic_coordinate(
             static_cast<std::int32_t>(screen_y), ppu.mosaic, 0x01U);
         const auto source_y = wrap_tilemap_coordinate(sample_y
-            + ppu.bg1_scroll_y, height_pixels);
+            + scroll_y, height_pixels);
         const auto tile_y = static_cast<std::uint32_t>(source_y) >> tile_shift;
         const auto inset = static_cast<std::int32_t>(
             std::min<std::uint32_t>(horizontal_inset, 128U));
@@ -345,10 +481,10 @@ void BackgroundRenderer::draw_bg1(
             }
             if (ppu.background_mode == 3U)
                 draw_tile_scanline<8>(ppu, target, priority, ppu.bg1_screen_base, ppu.bg1_character_base,
-                    pages_wide, ppu.bg1_tile_size_16, width_pixels, source_y, ppu.bg1_scroll_x,
+                    pages_wide, ppu.bg1_tile_size_16, width_pixels, source_y, scroll_x,
                     horizontal_origin, first, final, screen_y, transparent_cgram_black);
             else draw_tile_scanline<4>(ppu, target, priority, ppu.bg1_screen_base, ppu.bg1_character_base,
-                pages_wide, ppu.bg1_tile_size_16, width_pixels, source_y, ppu.bg1_scroll_x,
+                pages_wide, ppu.bg1_tile_size_16, width_pixels, source_y, scroll_x,
                 horizontal_origin, first, final, screen_y, transparent_cgram_black);
             continue;
         }
@@ -360,7 +496,7 @@ void BackgroundRenderer::draw_bg1(
             const auto sample_x = mosaic_coordinate(
                 logical_x, ppu.mosaic, 0x01U);
             const auto source_x = wrap_tilemap_coordinate(sample_x
-                + ppu.bg1_scroll_x, width_pixels);
+                + scroll_x, width_pixels);
             const auto tile_x = static_cast<std::uint32_t>(source_x) >> tile_shift;
             const auto page = (tile_x >> 5U) + (tile_y >> 5U) * pages_wide;
             const auto entry = page * 0x400U
@@ -423,8 +559,14 @@ void BackgroundRenderer::draw_bg2(
     std::uint32_t sky_source_min, bool continue_ground, bool extend_tunnel_diagonals,
     std::array<unsigned,2> surface_continuation_rows) const noexcept {
     if ((ppu.main_screen & 0x02U) == 0U) return;
+    if (ppu.source_scroll_enabled && ppu.background_mode == 2U) {
+        draw_source_mode2(ppu, target, 1U, priority, horizontal_origin,
+            extend_horizontal, 0U, transparent_cgram_black);
+        return;
+    }
     const int ceiling_guard=extend_tunnel_diagonals?tunnel_ceiling_guard_page(ppu):0;
     const auto row_scroll_y=[&](int y) {
+        if(ppu.source_scroll_enabled) return source_scroll(ppu,3,y,scroll_y);
         if(ceiling_guard && y>=0 && y<10) return ceiling_guard;
         return ppu.bg2_scanline_scroll_enabled
             ?int(ppu.bg2_scanline_scroll_y[std::clamp(y,0,223)]):scroll_y;
@@ -629,8 +771,8 @@ void BackgroundRenderer::draw_bg2(
         background_bands(row_workers,target.height(),parallel_background,[&](BackgroundBands bands) {
         unsigned first_row,last_row;
         while(bands.claim(first_row,last_row)) for (unsigned y=first_row;y<last_row;++y) {
-            const int row_x = ppu.bg2_horizontal_offsets_enabled && y < ppu.bg2_horizontal_offsets.size()
-                ? ppu.bg2_horizontal_offsets[y] : scroll_x;
+            const int row_x = source_scroll(ppu,2,int(y),ppu.bg2_horizontal_offsets_enabled && y < ppu.bg2_horizontal_offsets.size()
+                ? ppu.bg2_horizontal_offsets[y] : scroll_x);
             const int row_y = row_scroll_y(int(y));
             const bool authored_row=moving_tunnel_row(int(y),row_y);
             const auto source_y = wrap_tilemap_coordinate(int(y) + row_y, height_pixels);
@@ -693,8 +835,8 @@ void BackgroundRenderer::draw_bg2(
         background_bands(row_workers,target.height(),parallel_background,[&](BackgroundBands bands) {
         unsigned first_row,last_row;
         while(bands.claim(first_row,last_row)) for (unsigned y=first_row;y<last_row;++y) {
-            const int row_x = ppu.bg2_horizontal_offsets_enabled && y < ppu.bg2_horizontal_offsets.size()
-                ? ppu.bg2_horizontal_offsets[y] : scroll_x;
+            const int row_x = source_scroll(ppu,2,int(y),ppu.bg2_horizontal_offsets_enabled && y < ppu.bg2_horizontal_offsets.size()
+                ? ppu.bg2_horizontal_offsets[y] : scroll_x);
             const int row_y = row_scroll_y(int(y));
             auto first = first_x, final = final_x;
             if (!wrap_horizontal) {
@@ -839,13 +981,13 @@ void BackgroundRenderer::draw_bg2(
             const auto write = row_at(screen_y);
             const auto sample_y = mosaic_coordinate(
                 static_cast<std::int32_t>(screen_y), ppu.mosaic, 0x02U);
-            const auto row_scroll_x = ppu.bg2_horizontal_offsets_enabled
+            const auto row_scroll_x = source_scroll(ppu,2,int(screen_y),ppu.bg2_horizontal_offsets_enabled
                 && sample_y >= 0
                 && static_cast<std::size_t>(sample_y)
                     < ppu.bg2_horizontal_offsets.size()
                 ? static_cast<std::int32_t>(ppu.bg2_horizontal_offsets[
                     static_cast<std::size_t>(sample_y)])
-                : scroll_x;
+                : scroll_x);
             const auto unique_scroll_x = unique_regions.empty() ? 0
                 : wrap_tilemap_coordinate(row_scroll_x + width_pixels / 2, width_pixels) - width_pixels / 2;
             const auto& column_scroll_y = column_scroll_y_for(row_scroll_x);
@@ -1105,10 +1247,12 @@ void BackgroundRenderer::draw_bg3(
     const auto height_pixels = static_cast<std::int32_t>(height_tiles * tile_edge);
 
     for (std::uint32_t screen_y = 0; screen_y < target.height(); ++screen_y) {
+        const auto scroll_x=source_scroll(ppu,4,int(screen_y),ppu.bg3_scroll_x);
+        const auto scroll_y=source_scroll(ppu,5,int(screen_y),ppu.bg3_scroll_y);
         const auto sample_y = mosaic_coordinate(
             static_cast<std::int32_t>(screen_y), ppu.mosaic, 0x04U);
         const auto source_y = wrap_tilemap_coordinate(sample_y
-            + ppu.bg3_scroll_y, height_pixels);
+            + scroll_y, height_pixels);
         const auto tile_y = static_cast<std::uint32_t>(source_y) >> tile_shift;
         const auto first_x = extend_horizontal ? 0U
             : static_cast<std::uint32_t>(std::max<std::int32_t>(horizontal_origin, 0));
@@ -1117,7 +1261,7 @@ void BackgroundRenderer::draw_bg3(
                 std::max<std::int32_t>(horizontal_origin + 256, 0)));
         if ((ppu.mosaic & 4U) == 0U) {
             draw_tile_scanline<2>(ppu, target, priority, ppu.bg3_screen_base, ppu.bg3_character_base,
-                pages_wide, ppu.bg3_tile_size_16, width_pixels, source_y, ppu.bg3_scroll_x,
+                pages_wide, ppu.bg3_tile_size_16, width_pixels, source_y, scroll_x,
                 horizontal_origin, first_x, final_x, screen_y);
             continue;
         }
@@ -1127,7 +1271,7 @@ void BackgroundRenderer::draw_bg3(
             const auto sample_x = mosaic_coordinate(
                 logical_x, ppu.mosaic, 0x04U);
             const auto source_x = wrap_tilemap_coordinate(sample_x
-                + ppu.bg3_scroll_x, width_pixels);
+                + scroll_x, width_pixels);
             const auto tile_x = static_cast<std::uint32_t>(source_x) >> tile_shift;
             const auto page = (tile_x >> 5U) + (tile_y >> 5U) * pages_wide;
             const auto entry = page * 0x400U

@@ -137,7 +137,9 @@ void* GpuMsaa::enqueue(void* device,void* command,void* background,void* triangl
             throw std::runtime_error("Aliased MSAA continuation samples");
         impl_->prepare_samples(w,h,samples,retain_samples);
         impl_->resize(w,h);auto* cb=static_cast<SDL_GPUCommandBuffer*>(command);
-        const std::array<Uint32,12> constants{w,h,count,samples,previous?1U:0U,retain_samples?1U:0U,texel_bytes,packed_faces?1U:0U,layer?1U:0U,layer?layer->face_count:0U,in_place?1U:0U,layer && layer->resolve_only?1U:0U};SDL_PushGPUComputeUniformData(cb,0,constants.data(),sizeof(constants));
+        // Resolve mode 1 is palette only. Higher values encode scale + 1.
+        const Uint32 resolve=layer && layer->resolve_only?1U+layer->colour_math_scale:0U;
+        const std::array<Uint32,12> constants{w,h,count,samples,previous?1U:0U,retain_samples?1U:0U,texel_bytes,packed_faces?1U:0U,layer?1U:0U,layer?layer->face_count:0U,in_place?1U:0U,resolve};SDL_PushGPUComputeUniformData(cb,0,constants.data(),sizeof(constants));
         SDL_GPUStorageTextureReadWriteBinding target{};target.texture=impl_->output;
         SDL_GPUStorageBufferReadWriteBinding sample_target{};sample_target.buffer=impl_->sample_buffer;
         auto* pass=SDL_BeginGPUComputePass(cb,&target,1,&sample_target,1);if(!pass) throw std::runtime_error(SDL_GetError());
@@ -162,10 +164,10 @@ GpuMsaaSamples GpuMsaa::sample_output() const {
 #endif
     return {};
 }
-void* GpuMsaa::resolve_scene(void* command,void* palette) {
+void* GpuMsaa::resolve_scene(void* command,void* palette,unsigned colour_math_scale) {
     const auto previous=sample_output();
     if(!previous.indexed || !previous.buffer) {impl_->status="No retained indexed MSAA coverage";return nullptr;}
-    const GpuMsaaLayer layer{palette,nullptr,0,true};
+    const GpuMsaaLayer layer{palette,nullptr,0,true,colour_math_scale};
     return enqueue(previous.device,command,nullptr,nullptr,palette,previous.width,previous.height,0,previous.count,&previous,true,nullptr,0,false,&layer);
 }
 void GpuMsaa::release_device() noexcept {impl_=std::make_unique<Impl>();}

@@ -1,0 +1,12 @@
+{
+  "repository": "https://github.com/ares-emulator/ares",
+  "revision": "620acad1fa87ad7e04abc1994621e21932693064",
+  "sha256": {
+    "gsu.hpp": "55f1c7cd62a5ec8ca16e58d56af46f99b0f40bae93618039c6480a6d081f9dba",
+    "registers.hpp": "36812e15f0ca222fdf162b0e395804052bb889f7bb977fc834ddc5524c6b53c2",
+    "instruction.cpp": "98cfb945eb777ba4890829c8c346270baae098db197b57d7793311cf97fa4488",
+    "instructions.cpp": "54d0b2a49f104eb51a8f97eeaca79ac9937de380c0db0b5bf8468d7d7f33dd00",
+    "gsu.cpp": "80fd5e8f16daad32c3627c08183c4aa7be27d21200bdef9260c764b38ecb7888",
+    "core.cpp": "ba9bbd1b74627f643c5d7389ab81916ce81b975bdb5d13add907f9d6ab16c35e"
+  }
+}

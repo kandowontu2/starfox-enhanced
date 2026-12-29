@@ -1,5 +1,6 @@
 #include "starfox/render/gpu_effects.hpp"
 #include "starfox/render/global_enhancement_options.hpp"
+#include "starfox/render/visible_model_surfaces.hpp"
 #if defined(STARFOX_GPU_EFFECTS)
 #define WIN32_LEAN_AND_MEAN
 #ifndef NOMINMAX
@@ -60,6 +61,7 @@ struct GpuEffects::Impl {
     BackdropUploadCache backdrop_pixels;
     unsigned surface_bytes{},indexed_bytes{};
     std::vector<std::uint8_t> padded;
+    std::vector<SurfaceSample> visible_surfaces;
     ComPtr<ID3D11Buffer> shadow_data;
     ComPtr<ID3D11ShaderResourceView> shadow_view;
     unsigned shadow_bytes{};
@@ -234,11 +236,12 @@ struct GpuEffects::Impl {
                 indexed_bytes=unsigned(padded.size());
             }
             context->UpdateSubresource(indexed.Get(),0,nullptr,padded.data(),0,0);
-            const auto bytes=unsigned(surface.samples().size_bytes());
+            const auto samples=visible_model_surface_samples(frame,surface,settings.surface_x,settings.surface_y,visible_surfaces);
+            const auto bytes=unsigned(samples.size_bytes());
             if(!surface_data || bytes!=surface_bytes) {
                 raw_buffer(surface_data,surface_view,bytes,nullptr); surface_bytes=bytes;
             }
-            context->UpdateSubresource(surface_data.Get(),0,nullptr,surface.samples().data(),0,0);
+            context->UpdateSubresource(surface_data.Get(),0,nullptr,samples.data(),0,0);
         }
         context->CSSetShader(shader.Get(),nullptr,0);
         auto* cb=parameters.Get(); context->CSSetConstantBuffers(0,1,&cb);

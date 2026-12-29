@@ -1,0 +1,5252 @@
+{
+  "schema": 1,
+  "source_rom_crc": "0d039bc0",
+  "font": "assets/fonts/misaki_gothic.bdf",
+  "coordinate_system": "native_pixels_16_tiles_per_atlas_row",
+  "method": "replace_existing_text_pixels; audited_private_W0_alphabet_and_guarded_OAM_data_remap; original_palettes_tilemaps_DMA_VRAM_retained",
+  "proper_names_preserved": [
+    "Fox",
+    "Falco",
+    "Peppy",
+    "Slippy",
+    "Miyu",
+    "Fay",
+    "Corneria",
+    "Arwing",
+    "Andross",
+    "Nintendo",
+    "Star Fox 2",
+    "Venom",
+    "Titania",
+    "Macbeth",
+    "Eladard",
+    "Meteor",
+    "Fortuna"
+  ],
+  "labels": [
+    {
+      "asset": "B0_A",
+      "id": "result",
+      "source": "RESULT",
+      "rect": [
+        24,
+        16,
+        64,
+        16
+      ],
+      "translations": {
+        "ja": "リザルト",
+        "de": "ERGEBNIS",
+        "fr": "RÉSULTAT",
+        "es": "RESULTADO"
+      },
+      "tilemap": "B0_A",
+      "ink": 4,
+      "background": 5,
+      "background_selected": 5,
+      "ink_selected": 4,
+      "source_tile_indices": [
+        291,
+        292,
+        293,
+        294,
+        295,
+        296,
+        297,
+        298,
+        307,
+        308,
+        309,
+        310,
+        311,
+        312,
+        313,
+        314
+      ]
+    },
+    {
+      "asset": "B0_A",
+      "id": "rank-result",
+      "source": "RANK",
+      "rect": [
+        112,
+        24,
+        32,
+        8
+      ],
+      "translations": {
+        "ja": "ランク",
+        "de": "RANG",
+        "fr": "RANG",
+        "es": "RANGO"
+      },
+      "tilemap": "B0_A",
+      "ink": 14,
+      "background": 5,
+      "background_selected": 5,
+      "ink_selected": 14,
+      "source_tile_indices": [
+        459,
+        460,
+        461,
+        462
+      ]
+    },
+    {
+      "asset": "B0_A",
+      "id": "basic-score",
+      "source": "BASIC SCORE",
+      "rect": [
+        24,
+        104,
+        88,
+        8
+      ],
+      "translations": {
+        "ja": "基本スコア",
+        "de": "BASISPUNKTE",
+        "fr": "SCORE DE BASE",
+        "es": "PUNTOS BASE"
+      },
+      "tilemap": "B0_A",
+      "ink": null,
+      "background": null,
+      "background_selected": 1,
+      "ink_selected": 14,
+      "source_tile_indices": [
+        368,
+        369,
+        370,
+        371,
+        372,
+        373,
+        374,
+        375,
+        376,
+        377,
+        378
+      ]
+    },
+    {
+      "asset": "B0_A",
+      "id": "carriers",
+      "source": "CARRIERS DESTROYED",
+      "rect": [
+        24,
+        120,
+        88,
+        8
+      ],
+      "translations": {
+        "ja": "空母撃破数",
+        "de": "TRÄGER ZERSTÖRT",
+        "fr": "PORTE-NEFS DÉTRUITS",
+        "es": "PORTANAVES DESTRUIDOS"
+      },
+      "tilemap": "B0_A",
+      "ink": null,
+      "background": null,
+      "background_selected": 1,
+      "ink_selected": 14,
+      "source_tile_indices": [
+        384,
+        385,
+        386,
+        387,
+        388,
+        389,
+        390,
+        391,
+        392,
+        393,
+        394
+      ]
+    },
+    {
+      "asset": "B0_A",
+      "id": "planets",
+      "source": "PLANETS RESCUED",
+      "rect": [
+        24,
+        136,
+        88,
+        8
+      ],
+      "translations": {
+        "ja": "惑星救出数",
+        "de": "PLANETEN GERETTET",
+        "fr": "PLANÈTES SAUVÉES",
+        "es": "PLANETAS SALVADOS"
+      },
+      "tilemap": "B0_A",
+      "ink": null,
+      "background": null,
+      "background_selected": 1,
+      "ink_selected": 14,
+      "source_tile_indices": [
+        400,
+        401,
+        402,
+        403,
+        404,
+        405,
+        406,
+        407,
+        408,
+        409,
+        410
+      ]
+    },
+    {
+      "asset": "B0_A",
+      "id": "time-limit",
+      "source": "TIME (LIMIT",
+      "rect": [
+        24,
+        152,
+        56,
+        8
+      ],
+      "translations": {
+        "ja": "時間(制限",
+        "de": "ZEIT (LIMIT",
+        "fr": "TEMPS (MAX.",
+        "es": "TIEMPO (LÍM."
+      },
+      "tilemap": "B0_A",
+      "ink": null,
+      "background": null,
+      "background_selected": 1,
+      "ink_selected": 14,
+      "source_tile_indices": [
+        416,
+        417,
+        418,
+        419,
+        420,
+        421,
+        422
+      ]
+    },
+    {
+      "asset": "B0_A",
+      "id": "corneria-damage",
+      "source": "CORNERIA DAMAGED",
+      "rect": [
+        24,
+        168,
+        80,
+        8
+      ],
+      "translations": {
+        "ja": "コーネリア被害",
+        "de": "CORNERIA-SCHADEN",
+        "fr": "DÉGÂTS CORNERIA",
+        "es": "DAÑO EN CORNERIA"
+      },
+      "tilemap": "B0_A",
+      "ink": null,
+      "background": null,
+      "background_selected": 1,
+      "ink_selected": 14,
+      "source_tile_indices": [
+        432,
+        433,
+        434,
+        435,
+        436,
+        437,
+        438,
+        439,
+        440,
+        441
+      ]
+    },
+    {
+      "asset": "B0_A",
+      "id": "partner-continue",
+      "source": "PARTNER CONTINUE",
+      "rect": [
+        24,
+        184,
+        88,
+        8
+      ],
+      "translations": {
+        "ja": "パートナー継続",
+        "de": "MIT PARTNER WEITER",
+        "fr": "REPRISE AVEC AILIER",
+        "es": "CONT. CON ALIADO"
+      },
+      "tilemap": "B0_A",
+      "ink": null,
+      "background": null,
+      "background_selected": 1,
+      "ink_selected": 14,
+      "source_tile_indices": [
+        448,
+        449,
+        450,
+        451,
+        452,
+        453,
+        454,
+        455,
+        456,
+        457,
+        458
+      ]
+    },
+    {
+      "asset": "B0_A",
+      "id": "not-used",
+      "source": "NOT USED",
+      "rect": [
+        128,
+        184,
+        48,
+        8
+      ],
+      "translations": {
+        "ja": "未使用",
+        "de": "UNGENUTZT",
+        "fr": "NON UTILISÉ",
+        "es": "SIN USAR"
+      },
+      "tilemap": "B0_A",
+      "ink": null,
+      "background": null,
+      "background_selected": 1,
+      "ink_selected": 14,
+      "source_tile_indices": [
+        234,
+        235,
+        236,
+        237,
+        238,
+        239
+      ]
+    },
+    {
+      "asset": "B0_A",
+      "id": "used",
+      "source": "USED",
+      "rect": [
+        80,
+        120,
+        48,
+        8
+      ],
+      "translations": {
+        "ja": "使用",
+        "de": "BENUTZT",
+        "fr": "UTILISÉ",
+        "es": "USADO"
+      },
+      "tilemap": null,
+      "ink": null,
+      "background": null,
+      "background_selected": 1,
+      "ink_selected": 14,
+      "source_tile_indices": [
+        250,
+        251,
+        252,
+        253,
+        254,
+        255
+      ]
+    },
+    {
+      "asset": "B0_A",
+      "id": "total-score",
+      "source": "TOTAL SCORE",
+      "rect": [
+        24,
+        200,
+        56,
+        16
+      ],
+      "translations": {
+        "ja": "合計スコア",
+        "de": "GESAMT",
+        "fr": "TOTAL",
+        "es": "TOTAL"
+      },
+      "tilemap": "B0_A",
+      "ink": 14,
+      "background": 5,
+      "background_selected": 5,
+      "ink_selected": 14,
+      "source_tile_indices": [
+        396,
+        397,
+        398,
+        399,
+        412,
+        413,
+        414,
+        415,
+        427,
+        428,
+        429,
+        443,
+        444,
+        445
+      ]
+    },
+    {
+      "asset": "B0_A",
+      "id": "top-five",
+      "source": "TOP 5 SCORES",
+      "rect": [
+        16,
+        16,
+        80,
+        16
+      ],
+      "translations": {
+        "ja": "ベスト５",
+        "de": "TOP 5 PUNKTE",
+        "fr": "5 MEILLEURS SCORES",
+        "es": "5 MEJORES MARCAS"
+      },
+      "tilemap": "B2_A",
+      "ink": 13,
+      "background": 12,
+      "background_selected": 12,
+      "ink_selected": 13,
+      "source_tile_indices": [
+        131,
+        132,
+        133,
+        134,
+        135,
+        136,
+        137,
+        138,
+        139,
+        140,
+        464,
+        465,
+        466,
+        467,
+        468,
+        469,
+        470,
+        471,
+        472,
+        473
+      ]
+    },
+    {
+      "asset": "B0_A",
+      "id": "initials",
+      "source": "INITIALS",
+      "rect": [
+        32,
+        40,
+        40,
+        8
+      ],
+      "translations": {
+        "ja": "イニシャル",
+        "de": "INITIALEN",
+        "fr": "INITIALES",
+        "es": "INICIALES"
+      },
+      "tilemap": "B2_A",
+      "ink": null,
+      "background": null,
+      "background_selected": 5,
+      "ink_selected": 1,
+      "source_tile_indices": [
+        263,
+        264,
+        265,
+        266,
+        267
+      ]
+    },
+    {
+      "asset": "B0_A",
+      "id": "pilots",
+      "source": "PILOTS",
+      "rect": [
+        72,
+        40,
+        32,
+        8
+      ],
+      "translations": {
+        "ja": "機体",
+        "de": "PILOTEN",
+        "fr": "PILOTES",
+        "es": "PILOTOS"
+      },
+      "tilemap": "B2_A",
+      "ink": null,
+      "background": null,
+      "background_selected": 5,
+      "ink_selected": 1,
+      "source_tile_indices": [
+        268,
+        269,
+        270,
+        271
+      ]
+    },
+    {
+      "asset": "B0_A",
+      "id": "total-column",
+      "source": "TOTAL SCORE",
+      "rect": [
+        104,
+        40,
+        72,
+        8
+      ],
+      "translations": {
+        "ja": "合計スコア",
+        "de": "GESAMTPUNKTE",
+        "fr": "SCORE TOTAL",
+        "es": "PUNTOS TOTALES"
+      },
+      "tilemap": "B2_A",
+      "ink": null,
+      "background": null,
+      "background_selected": 5,
+      "ink_selected": 1,
+      "source_tile_indices": [
+        279,
+        280,
+        281,
+        282,
+        283,
+        284,
+        285,
+        286,
+        287
+      ]
+    },
+    {
+      "asset": "B0_A",
+      "id": "time-column",
+      "source": "TIME",
+      "rect": [
+        176,
+        40,
+        32,
+        8
+      ],
+      "translations": {
+        "ja": "時間",
+        "de": "ZEIT",
+        "fr": "TEMPS",
+        "es": "TIEMPO"
+      },
+      "tilemap": "B2_A",
+      "ink": null,
+      "background": null,
+      "background_selected": 5,
+      "ink_selected": 1,
+      "source_tile_indices": [
+        299,
+        300,
+        301,
+        302
+      ]
+    },
+    {
+      "asset": "B0_A",
+      "id": "rank-column",
+      "source": "RANK",
+      "rect": [
+        208,
+        40,
+        32,
+        8
+      ],
+      "translations": {
+        "ja": "ランク",
+        "de": "RANG",
+        "fr": "RANG",
+        "es": "RANGO"
+      },
+      "tilemap": "B2_A",
+      "ink": null,
+      "background": null,
+      "background_selected": 5,
+      "ink_selected": 1,
+      "source_tile_indices": [
+        315,
+        316,
+        317,
+        318
+      ]
+    },
+    {
+      "asset": "B0_A",
+      "id": "title",
+      "source": "TITLE",
+      "rect": [
+        44,
+        162,
+        36,
+        12
+      ],
+      "translations": {
+        "ja": "タイトル",
+        "de": "TITEL",
+        "fr": "TITRE",
+        "es": "TÍTULO"
+      },
+      "tilemap": "B2_A",
+      "ink": 1,
+      "background": 8,
+      "background_selected": 8,
+      "ink_selected": 1,
+      "source_tile_indices": [
+        485,
+        486,
+        487,
+        488,
+        489,
+        501,
+        502,
+        503,
+        504,
+        505
+      ]
+    },
+    {
+      "asset": "B0_A",
+      "id": "detail",
+      "source": "DETAIL",
+      "rect": [
+        44,
+        178,
+        40,
+        12
+      ],
+      "translations": {
+        "ja": "詳細",
+        "de": "DETAILS",
+        "fr": "DÉTAIL",
+        "es": "DETALLE"
+      },
+      "tilemap": "B2_A",
+      "ink": 15,
+      "background": 13,
+      "background_selected": 13,
+      "ink_selected": 15,
+      "source_tile_indices": [
+        256,
+        272,
+        491,
+        492,
+        493,
+        494,
+        495,
+        507,
+        508,
+        509,
+        510,
+        511
+      ]
+    },
+    {
+      "asset": "B0_A",
+      "id": "erase",
+      "source": "ERASE",
+      "rect": [
+        44,
+        194,
+        40,
+        12
+      ],
+      "translations": {
+        "ja": "消去",
+        "de": "LÖSCHEN",
+        "fr": "EFFACER",
+        "es": "BORRAR"
+      },
+      "tilemap": "B2_A",
+      "ink": 1,
+      "background": 10,
+      "background_selected": 10,
+      "ink_selected": 1,
+      "source_tile_indices": [
+        257,
+        258,
+        259,
+        260,
+        261,
+        262,
+        273,
+        274,
+        275,
+        276,
+        277,
+        278
+      ]
+    },
+    {
+      "asset": "B0_A",
+      "id": "retry",
+      "source": "RETRY",
+      "rect": [
+        0,
+        240,
+        40,
+        16
+      ],
+      "translations": {
+        "ja": "再挑戦",
+        "de": "NOCHMAL",
+        "fr": "REJOUER",
+        "es": "REINTENTAR"
+      },
+      "tilemap": null,
+      "ink": 1,
+      "background": 8,
+      "background_selected": 8,
+      "ink_selected": 1,
+      "source_tile_indices": [
+        480,
+        481,
+        482,
+        483,
+        484,
+        496,
+        497,
+        498,
+        499,
+        500
+      ]
+    },
+    {
+      "asset": "B1_A",
+      "id": "select-pilots",
+      "source": "SELECT PILOTS",
+      "rect": [
+        80,
+        8,
+        48,
+        16
+      ],
+      "translations": {
+        "ja": "パイロット\n選択",
+        "de": "PILOTEN\nWÄHLEN",
+        "fr": "CHOIX\nPILOTES",
+        "es": "ELEGIR\nPILOTOS"
+      },
+      "tilemap": null,
+      "ink": null,
+      "background": null,
+      "background_selected": 7,
+      "ink_selected": 1,
+      "source_tile_indices": [
+        26,
+        27,
+        28,
+        29,
+        30,
+        31,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47
+      ]
+    },
+    {
+      "asset": "B1_A",
+      "id": "spec-charge",
+      "source": "E-CHARGE",
+      "rect": [
+        0,
+        0,
+        32,
+        16
+      ],
+      "translations": {
+        "ja": "チャージ",
+        "de": "LADUNG",
+        "fr": "CHARGE",
+        "es": "CARGA"
+      },
+      "tilemap": null,
+      "ink": null,
+      "background": null,
+      "tile_rows": [
+        [
+          182,
+          183,
+          184,
+          185,
+          186,
+          187,
+          188,
+          189,
+          190,
+          191,
+          208,
+          209
+        ],
+        [
+          198,
+          199,
+          200,
+          201,
+          202,
+          203,
+          204,
+          205,
+          206,
+          207,
+          224,
+          225
+        ]
+      ],
+      "background_selected": 0,
+      "ink_selected": 14,
+      "source_tile_indices": [
+        182,
+        183,
+        184,
+        185,
+        198,
+        199,
+        200,
+        201
+      ]
+    },
+    {
+      "asset": "B1_A",
+      "id": "spec-shield",
+      "source": "SHIELD",
+      "rect": [
+        32,
+        0,
+        32,
+        16
+      ],
+      "translations": {
+        "ja": "シールド",
+        "de": "SCHILD",
+        "fr": "BOUCLIER",
+        "es": "ESCUDO"
+      },
+      "tilemap": null,
+      "ink": null,
+      "background": null,
+      "tile_rows": [
+        [
+          182,
+          183,
+          184,
+          185,
+          186,
+          187,
+          188,
+          189,
+          190,
+          191,
+          208,
+          209
+        ],
+        [
+          198,
+          199,
+          200,
+          201,
+          202,
+          203,
+          204,
+          205,
+          206,
+          207,
+          224,
+          225
+        ]
+      ],
+      "background_selected": 0,
+      "ink_selected": 14,
+      "source_tile_indices": [
+        186,
+        187,
+        188,
+        189,
+        202,
+        203,
+        204,
+        205
+      ]
+    },
+    {
+      "asset": "B1_A",
+      "id": "spec-speed",
+      "source": "SPEED",
+      "rect": [
+        64,
+        0,
+        32,
+        16
+      ],
+      "translations": {
+        "ja": "速度",
+        "de": "TEMPO",
+        "fr": "VITESSE",
+        "es": "VELOC."
+      },
+      "tilemap": null,
+      "ink": null,
+      "background": null,
+      "tile_rows": [
+        [
+          182,
+          183,
+          184,
+          185,
+          186,
+          187,
+          188,
+          189,
+          190,
+          191,
+          208,
+          209
+        ],
+        [
+          198,
+          199,
+          200,
+          201,
+          202,
+          203,
+          204,
+          205,
+          206,
+          207,
+          224,
+          225
+        ]
+      ],
+      "background_selected": 0,
+      "ink_selected": 14,
+      "source_tile_indices": [
+        190,
+        191,
+        206,
+        207,
+        208,
+        209,
+        224,
+        225
+      ]
+    },
+    {
+      "asset": "B7_A",
+      "id": "map-pilots",
+      "source": "PILOTS",
+      "rect": [
+        0,
+        32,
+        40,
+        8
+      ],
+      "translations": {
+        "ja": "パイロット",
+        "de": "PILOTEN",
+        "fr": "PILOTES",
+        "es": "PILOTOS"
+      },
+      "tilemap": null,
+      "ink": 14,
+      "background": 6,
+      "background_selected": 6,
+      "ink_selected": 14,
+      "source_tile_indices": [
+        64,
+        65,
+        66,
+        67,
+        68
+      ]
+    },
+    {
+      "asset": "B7_A",
+      "id": "map-shield",
+      "source": "SHIELD",
+      "rect": [
+        40,
+        32,
+        40,
+        8
+      ],
+      "translations": {
+        "ja": "シールド",
+        "de": "SCHILD",
+        "fr": "BOUCLIER",
+        "es": "ESCUDO"
+      },
+      "tilemap": null,
+      "ink": 14,
+      "background": 6,
+      "background_selected": 6,
+      "ink_selected": 14,
+      "source_tile_indices": [
+        69,
+        70,
+        71,
+        72,
+        73
+      ]
+    },
+    {
+      "asset": "B7_A",
+      "id": "map-item",
+      "source": "ITEM",
+      "rect": [
+        80,
+        32,
+        40,
+        8
+      ],
+      "translations": {
+        "ja": "アイテム",
+        "de": "EXTRAS",
+        "fr": "OBJET",
+        "es": "OBJETO"
+      },
+      "tilemap": null,
+      "ink": 14,
+      "background": 6,
+      "background_selected": 6,
+      "ink_selected": 14,
+      "source_tile_indices": [
+        74,
+        75,
+        76,
+        77,
+        78
+      ]
+    },
+    {
+      "asset": "B7_A",
+      "id": "map-time",
+      "source": "TIME",
+      "rect": [
+        0,
+        40,
+        32,
+        8
+      ],
+      "translations": {
+        "ja": "時間",
+        "de": "ZEIT",
+        "fr": "TEMPS",
+        "es": "TIEMPO"
+      },
+      "tilemap": null,
+      "ink": 14,
+      "background": 6,
+      "background_selected": 6,
+      "ink_selected": 14,
+      "source_tile_indices": [
+        80,
+        81,
+        82,
+        83
+      ]
+    },
+    {
+      "asset": "B7_A",
+      "id": "map-score",
+      "source": "SCORE",
+      "rect": [
+        32,
+        40,
+        48,
+        8
+      ],
+      "translations": {
+        "ja": "スコア",
+        "de": "PUNKTE",
+        "fr": "SCORE",
+        "es": "PUNTOS"
+      },
+      "tilemap": null,
+      "ink": 14,
+      "background": 6,
+      "background_selected": 6,
+      "ink_selected": 14,
+      "source_tile_indices": [
+        84,
+        85,
+        86,
+        87,
+        88,
+        89
+      ]
+    },
+    {
+      "asset": "B7_A",
+      "id": "map-corneria",
+      "source": "CORNERIA DAMAGED",
+      "rect": [
+        80,
+        64,
+        48,
+        16
+      ],
+      "translations": {
+        "ja": "コーネリア\n被害",
+        "de": "CORNERIA\nSCHADEN",
+        "fr": "CORNERIA\nDÉGÂTS",
+        "es": "CORNERIA\nDAÑADA"
+      },
+      "tilemap": null,
+      "ink": null,
+      "background": null,
+      "background_selected": 1,
+      "ink_selected": 14,
+      "source_tile_indices": [
+        138,
+        139,
+        140,
+        141,
+        142,
+        143,
+        154,
+        155,
+        156,
+        157,
+        158,
+        159
+      ]
+    },
+    {
+      "asset": "B9_A",
+      "id": "control-down-0",
+      "source": "DOWN",
+      "rect": [
+        8,
+        7,
+        32,
+        7
+      ],
+      "translations": {
+        "ja": "下",
+        "de": "RUNTER",
+        "fr": "BAS",
+        "es": "ABAJO"
+      },
+      "tilemap": null,
+      "ink": 1,
+      "background": 3,
+      "background_selected": 3,
+      "ink_selected": 1,
+      "source_tile_indices": [
+        1,
+        2,
+        3,
+        4,
+        17,
+        18,
+        19,
+        20
+      ]
+    },
+    {
+      "asset": "B9_A",
+      "id": "control-up-1",
+      "source": "UP",
+      "rect": [
+        8,
+        34,
+        32,
+        7
+      ],
+      "translations": {
+        "ja": "上",
+        "de": "HOCH",
+        "fr": "HAUT",
+        "es": "ARRIBA"
+      },
+      "tilemap": null,
+      "ink": 1,
+      "background": 3,
+      "background_selected": 3,
+      "ink_selected": 1,
+      "source_tile_indices": [
+        65,
+        66,
+        67,
+        68,
+        81,
+        82,
+        83,
+        84
+      ]
+    },
+    {
+      "asset": "B9_A",
+      "id": "control-boost-2",
+      "source": "BOOST",
+      "rect": [
+        56,
+        7,
+        40,
+        7
+      ],
+      "translations": {
+        "ja": "加速",
+        "de": "SCHUB",
+        "fr": "TURBO",
+        "es": "TURBO"
+      },
+      "tilemap": null,
+      "ink": 1,
+      "background": 3,
+      "background_selected": 3,
+      "ink_selected": 1,
+      "source_tile_indices": [
+        7,
+        8,
+        9,
+        10,
+        11,
+        23,
+        24,
+        25,
+        26,
+        27
+      ]
+    },
+    {
+      "asset": "B9_A",
+      "id": "control-special-3",
+      "source": "SPECIAL",
+      "rect": [
+        56,
+        16,
+        40,
+        7
+      ],
+      "translations": {
+        "ja": "特殊",
+        "de": "SPEZIAL",
+        "fr": "SPÉCIAL",
+        "es": "ESPECIAL"
+      },
+      "tilemap": null,
+      "ink": 1,
+      "background": 3,
+      "background_selected": 3,
+      "ink_selected": 1,
+      "source_tile_indices": [
+        39,
+        40,
+        41,
+        42,
+        43
+      ]
+    },
+    {
+      "asset": "B9_A",
+      "id": "control-brake-4",
+      "source": "BRAKE",
+      "rect": [
+        56,
+        25,
+        40,
+        7
+      ],
+      "translations": {
+        "ja": "減速",
+        "de": "BREMSE",
+        "fr": "FREIN",
+        "es": "FRENO"
+      },
+      "tilemap": null,
+      "ink": 1,
+      "background": 3,
+      "background_selected": 3,
+      "ink_selected": 1,
+      "source_tile_indices": [
+        55,
+        56,
+        57,
+        58,
+        59
+      ]
+    },
+    {
+      "asset": "B9_A",
+      "id": "control-blaster-5",
+      "source": "BLASTER",
+      "rect": [
+        56,
+        34,
+        40,
+        7
+      ],
+      "translations": {
+        "ja": "射撃",
+        "de": "FEUER",
+        "fr": "TIR",
+        "es": "DISPARO"
+      },
+      "tilemap": null,
+      "ink": 1,
+      "background": 3,
+      "background_selected": 3,
+      "ink_selected": 1,
+      "source_tile_indices": [
+        71,
+        72,
+        73,
+        74,
+        75,
+        87,
+        88,
+        89,
+        90,
+        91
+      ]
+    },
+    {
+      "asset": "B9_A",
+      "id": "control-up-6",
+      "source": "UP",
+      "rect": [
+        0,
+        55,
+        32,
+        7
+      ],
+      "translations": {
+        "ja": "上",
+        "de": "HOCH",
+        "fr": "HAUT",
+        "es": "ARRIBA"
+      },
+      "tilemap": null,
+      "ink": 1,
+      "background": 3,
+      "background_selected": 3,
+      "ink_selected": 1,
+      "source_tile_indices": [
+        96,
+        97,
+        98,
+        99,
+        112,
+        113,
+        114,
+        115
+      ]
+    },
+    {
+      "asset": "B9_A",
+      "id": "control-down-7",
+      "source": "DOWN",
+      "rect": [
+        0,
+        65,
+        32,
+        7
+      ],
+      "translations": {
+        "ja": "下",
+        "de": "RUNTER",
+        "fr": "BAS",
+        "es": "ABAJO"
+      },
+      "tilemap": null,
+      "ink": 1,
+      "background": 3,
+      "background_selected": 3,
+      "ink_selected": 1,
+      "source_tile_indices": [
+        128,
+        129,
+        130,
+        131
+      ]
+    },
+    {
+      "asset": "B9_A",
+      "id": "control-blaster-8",
+      "source": "BLASTER",
+      "rect": [
+        32,
+        55,
+        40,
+        7
+      ],
+      "translations": {
+        "ja": "射撃",
+        "de": "FEUER",
+        "fr": "TIR",
+        "es": "DISPARO"
+      },
+      "tilemap": null,
+      "ink": 1,
+      "background": 3,
+      "background_selected": 3,
+      "ink_selected": 1,
+      "source_tile_indices": [
+        100,
+        101,
+        102,
+        103,
+        104,
+        116,
+        117,
+        118,
+        119,
+        120
+      ]
+    },
+    {
+      "asset": "B9_A",
+      "id": "control-boost-9",
+      "source": "BOOST",
+      "rect": [
+        32,
+        64,
+        40,
+        7
+      ],
+      "translations": {
+        "ja": "加速",
+        "de": "SCHUB",
+        "fr": "TURBO",
+        "es": "TURBO"
+      },
+      "tilemap": null,
+      "ink": 1,
+      "background": 3,
+      "background_selected": 3,
+      "ink_selected": 1,
+      "source_tile_indices": [
+        132,
+        133,
+        134,
+        135,
+        136
+      ]
+    },
+    {
+      "asset": "B9_A",
+      "id": "control-special-10",
+      "source": "SPECIAL",
+      "rect": [
+        72,
+        49,
+        40,
+        7
+      ],
+      "translations": {
+        "ja": "特殊",
+        "de": "SPEZIAL",
+        "fr": "SPÉCIAL",
+        "es": "ESPECIAL"
+      },
+      "tilemap": null,
+      "ink": 1,
+      "background": 3,
+      "background_selected": 3,
+      "ink_selected": 1,
+      "source_tile_indices": [
+        105,
+        106,
+        107,
+        108,
+        109
+      ]
+    },
+    {
+      "asset": "B9_A",
+      "id": "control-brake-11",
+      "source": "BRAKE",
+      "rect": [
+        72,
+        57,
+        40,
+        7
+      ],
+      "translations": {
+        "ja": "減速",
+        "de": "BREMSE",
+        "fr": "FREIN",
+        "es": "FRENO"
+      },
+      "tilemap": null,
+      "ink": 1,
+      "background": 3,
+      "background_selected": 3,
+      "ink_selected": 1,
+      "source_tile_indices": [
+        121,
+        122,
+        123,
+        124,
+        125
+      ]
+    },
+    {
+      "asset": "B12_A",
+      "id": "controller-warning-1",
+      "source": "THIS GAME IS DESIGNED ONLY TO PLAY",
+      "rect": [
+        48,
+        88,
+        168,
+        16
+      ],
+      "translations": {
+        "ja": "このゲームは通常の",
+        "de": "Dieses Spiel unterstützt",
+        "fr": "Ce jeu est conçu pour",
+        "es": "Este juego está diseñado"
+      },
+      "tilemap": "B12_A",
+      "ink": null,
+      "background": null,
+      "background_selected": 0,
+      "ink_selected": 2,
+      "source_tile_indices": [
+        2,
+        3,
+        4,
+        5,
+        6,
+        18,
+        19,
+        20,
+        21,
+        22,
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41,
+        42,
+        43,
+        44,
+        45,
+        46,
+        47,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        56,
+        57,
+        58,
+        59,
+        60,
+        61,
+        62,
+        63
+      ]
+    },
+    {
+      "asset": "B12_A",
+      "id": "controller-warning-2",
+      "source": "WITH A NORMAL CONTROLLER.",
+      "rect": [
+        48,
+        104,
+        128,
+        16
+      ],
+      "translations": {
+        "ja": "コントローラー専用です。",
+        "de": "nur normale Controller.",
+        "fr": "une manette standard.",
+        "es": "para un mando estándar."
+      },
+      "tilemap": "B12_A",
+      "ink": null,
+      "background": null,
+      "background_selected": 0,
+      "ink_selected": 2,
+      "source_tile_indices": [
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71,
+        72,
+        73,
+        74,
+        75,
+        76,
+        77,
+        78,
+        79,
+        80,
+        81,
+        82,
+        83,
+        84,
+        85,
+        86,
+        87,
+        88,
+        89,
+        90,
+        91,
+        92,
+        93,
+        94,
+        95
+      ]
+    },
+    {
+      "asset": "B12_A",
+      "id": "region-warning",
+      "source": "This game pack is not designed for your SUPER Famicom or Super NES.",
+      "rect": [
+        24,
+        96,
+        176,
+        32
+      ],
+      "translations": {
+        "ja": "このゲームは、お使いの\n本体に対応していません。",
+        "de": "Dieses Spiel ist nicht für\ndeine Konsole vorgesehen.",
+        "fr": "Ce jeu est incompatible\navec votre console.",
+        "es": "Este juego no es compatible\ncon esta consola."
+      },
+      "tilemap": "B13_A",
+      "ink": null,
+      "background": null,
+      "background_selected": 0,
+      "ink_selected": 2,
+      "source_tile_indices": [
+        96,
+        97,
+        98,
+        99,
+        100,
+        101,
+        102,
+        103,
+        104,
+        105,
+        106,
+        107,
+        108,
+        109,
+        110,
+        111,
+        112,
+        113,
+        114,
+        115,
+        116,
+        117,
+        118,
+        119,
+        120,
+        121,
+        122,
+        123,
+        124,
+        125,
+        126,
+        127,
+        128,
+        129,
+        130,
+        131,
+        132,
+        133,
+        134,
+        135,
+        136,
+        137,
+        138,
+        139,
+        140,
+        141,
+        142,
+        143,
+        144,
+        145,
+        146,
+        147,
+        148,
+        149,
+        150,
+        151,
+        152,
+        153,
+        154,
+        155,
+        156,
+        157,
+        158,
+        159,
+        160,
+        161,
+        162,
+        163,
+        164,
+        165,
+        169,
+        170,
+        171,
+        172,
+        173,
+        174,
+        176,
+        177,
+        178,
+        179,
+        180,
+        181,
+        185,
+        186,
+        187,
+        188,
+        189,
+        190
+      ]
+    },
+    {
+      "asset": "E0_A",
+      "id": "corneria-fell",
+      "source": "CORNERIA FELL",
+      "rect": [
+        48,
+        64,
+        48,
+        16
+      ],
+      "translations": {
+        "ja": "コーネリア\n陥落",
+        "de": "CORNERIA\nGEFALLEN",
+        "fr": "CORNERIA\nTOMBÉE",
+        "es": "CORNERIA\nCAÍDA"
+      },
+      "tilemap": null,
+      "ink": 15,
+      "background": 0,
+      "background_selected": 0,
+      "ink_selected": 15,
+      "source_tile_indices": [
+        134,
+        135,
+        136,
+        137,
+        138,
+        139,
+        150,
+        151,
+        152,
+        153,
+        154,
+        155
+      ]
+    },
+    {
+      "asset": "E0_A",
+      "id": "arwing-crashed",
+      "source": "ARWING CRASHED",
+      "rect": [
+        48,
+        80,
+        48,
+        16
+      ],
+      "translations": {
+        "ja": "ARWING\n墜落",
+        "de": "ARWING\nABGESTÜRZT",
+        "fr": "ARWING\nÉCRASÉ",
+        "es": "ARWING\nESTRELLADO"
+      },
+      "tilemap": null,
+      "ink": 15,
+      "background": 0,
+      "background_selected": 0,
+      "ink_selected": 15,
+      "source_tile_indices": [
+        166,
+        167,
+        168,
+        169,
+        170,
+        171,
+        182,
+        183,
+        184,
+        185,
+        186,
+        187
+      ]
+    },
+    {
+      "asset": "E0_A",
+      "id": "andross-destroyed",
+      "source": "ANDROSS DESTROYED",
+      "rect": [
+        48,
+        96,
+        48,
+        16
+      ],
+      "translations": {
+        "ja": "ANDROSS\n撃破",
+        "de": "ANDROSS\nBESIEGT",
+        "fr": "ANDROSS\nDÉTRUIT",
+        "es": "ANDROSS\nDESTRUIDO"
+      },
+      "tilemap": null,
+      "ink": 15,
+      "background": 0,
+      "background_selected": 0,
+      "ink_selected": 15,
+      "source_tile_indices": [
+        198,
+        199,
+        200,
+        201,
+        202,
+        203,
+        214,
+        215,
+        216,
+        217,
+        218,
+        219
+      ]
+    },
+    {
+      "asset": "E0_A",
+      "id": "record",
+      "source": "RECORD",
+      "rect": [
+        6,
+        196,
+        68,
+        10
+      ],
+      "translations": {
+        "ja": "記録",
+        "de": "REKORD",
+        "fr": "RECORD",
+        "es": "RÉCORD"
+      },
+      "tilemap": null,
+      "ink": null,
+      "background": null,
+      "background_selected": 15,
+      "ink_selected": 12,
+      "source_tile_indices": [
+        384,
+        385,
+        386,
+        387,
+        388,
+        389,
+        390,
+        391,
+        392,
+        393,
+        400,
+        401,
+        402,
+        403,
+        404,
+        405,
+        406,
+        407,
+        408,
+        409
+      ]
+    },
+    {
+      "asset": "E0_A",
+      "id": "expert-unlocked",
+      "source": "Now you can try the expert level.",
+      "rect": [
+        4,
+        213,
+        88,
+        24
+      ],
+      "translations": {
+        "ja": "エキスパートに\n挑戦できます。",
+        "de": "Jetzt ist der\nExpertenmodus frei.",
+        "fr": "Vous pouvez jouer\nau niveau expert.",
+        "es": "Ya puedes jugar\nel nivel experto."
+      },
+      "tilemap": null,
+      "ink": null,
+      "background": null,
+      "background_selected": 14,
+      "ink_selected": 9,
+      "source_tile_indices": [
+        416,
+        417,
+        418,
+        419,
+        420,
+        421,
+        422,
+        423,
+        424,
+        425,
+        426,
+        427,
+        432,
+        433,
+        434,
+        435,
+        436,
+        437,
+        438,
+        439,
+        440,
+        441,
+        442,
+        443,
+        448,
+        449,
+        450,
+        451,
+        452,
+        453,
+        454,
+        455,
+        456,
+        457,
+        458,
+        459,
+        464,
+        465,
+        466,
+        467,
+        468,
+        469,
+        470,
+        471,
+        472,
+        473,
+        474,
+        475
+      ]
+    },
+    {
+      "asset": "E1_A",
+      "id": "enter-initials",
+      "source": "Enter your initials.",
+      "rect": [
+        0,
+        48,
+        96,
+        8
+      ],
+      "translations": {
+        "ja": "イニシャルを入力",
+        "de": "Initialen eingeben.",
+        "fr": "Entrez vos initiales.",
+        "es": "Escribe tus iniciales."
+      },
+      "tilemap": null,
+      "ink": null,
+      "background": null,
+      "background_selected": 0,
+      "ink_selected": 1,
+      "source_tile_indices": [
+        96,
+        97,
+        98,
+        99,
+        100,
+        101,
+        102,
+        103,
+        104,
+        105,
+        106,
+        107
+      ]
+    },
+    {
+      "asset": "E1_A",
+      "id": "which-one",
+      "source": "For which one?",
+      "rect": [
+        0,
+        56,
+        88,
+        8
+      ],
+      "translations": {
+        "ja": "どの記録ですか？",
+        "de": "Welcher Eintrag?",
+        "fr": "Quel score ?",
+        "es": "¿Qué récord?"
+      },
+      "tilemap": null,
+      "ink": null,
+      "background": null,
+      "background_selected": 0,
+      "ink_selected": 1,
+      "source_tile_indices": [
+        112,
+        113,
+        114,
+        115,
+        116,
+        117,
+        118,
+        119,
+        120,
+        121,
+        122
+      ]
+    },
+    {
+      "asset": "E1_A",
+      "id": "erase-data",
+      "source": "Erase data?",
+      "rect": [
+        0,
+        64,
+        68,
+        8
+      ],
+      "translations": {
+        "ja": "記録を消去？",
+        "de": "Daten löschen?",
+        "fr": "Effacer ?",
+        "es": "¿Borrar datos?"
+      },
+      "tilemap": null,
+      "ink": null,
+      "background": null,
+      "background_selected": 0,
+      "ink_selected": 1,
+      "source_tile_indices": [
+        128,
+        129,
+        130,
+        131,
+        132,
+        133,
+        134,
+        135,
+        136
+      ]
+    },
+    {
+      "asset": "E1_A",
+      "id": "really",
+      "source": "Really?",
+      "rect": [
+        0,
+        72,
+        40,
+        8
+      ],
+      "translations": {
+        "ja": "本当に？",
+        "de": "Wirklich?",
+        "fr": "Confirmer?",
+        "es": "¿Seguro?"
+      },
+      "tilemap": null,
+      "ink": null,
+      "background": null,
+      "background_selected": 0,
+      "ink_selected": 1,
+      "source_tile_indices": [
+        144,
+        145,
+        146,
+        147,
+        148
+      ]
+    },
+    {
+      "asset": "E1_A",
+      "id": "erased",
+      "source": "OK, It's erased.",
+      "rect": [
+        0,
+        80,
+        80,
+        8
+      ],
+      "translations": {
+        "ja": "消去しました。",
+        "de": "Daten gelöscht.",
+        "fr": "Données effacées.",
+        "es": "Datos borrados."
+      },
+      "tilemap": null,
+      "ink": null,
+      "background": null,
+      "background_selected": 0,
+      "ink_selected": 1,
+      "source_tile_indices": [
+        160,
+        161,
+        162,
+        163,
+        164,
+        165,
+        166,
+        167,
+        168,
+        169
+      ]
+    },
+    {
+      "asset": "E1_A",
+      "id": "no-data",
+      "source": "No data exists.",
+      "rect": [
+        0,
+        88,
+        80,
+        8
+      ],
+      "translations": {
+        "ja": "記録がありません。",
+        "de": "Keine Daten.",
+        "fr": "Aucune donnée.",
+        "es": "No hay datos."
+      },
+      "tilemap": null,
+      "ink": null,
+      "background": null,
+      "background_selected": 0,
+      "ink_selected": 1,
+      "source_tile_indices": [
+        176,
+        177,
+        178,
+        179,
+        180,
+        181,
+        182,
+        183,
+        184,
+        185
+      ]
+    },
+    {
+      "asset": "E1_A",
+      "id": "yes",
+      "source": "YES",
+      "rect": [
+        76,
+        64,
+        20,
+        8
+      ],
+      "translations": {
+        "ja": "はい",
+        "de": "JA",
+        "fr": "OUI",
+        "es": "SÍ"
+      },
+      "tilemap": null,
+      "ink": null,
+      "background": null,
+      "background_selected": 0,
+      "ink_selected": 1,
+      "source_tile_indices": [
+        137,
+        138,
+        139
+      ]
+    },
+    {
+      "asset": "E1_A",
+      "id": "no",
+      "source": "NO",
+      "rect": [
+        112,
+        64,
+        16,
+        8
+      ],
+      "translations": {
+        "ja": "ｲｲｴ",
+        "de": "NEIN",
+        "fr": "NON",
+        "es": "NO"
+      },
+      "tilemap": null,
+      "ink": null,
+      "background": null,
+      "background_selected": 0,
+      "ink_selected": 1,
+      "source_tile_indices": [
+        142,
+        143
+      ]
+    },
+    {
+      "asset": "E1_A",
+      "id": "yes-confirm",
+      "source": "YES",
+      "rect": [
+        76,
+        72,
+        12,
+        8
+      ],
+      "translations": {
+        "ja": "ﾊｲ",
+        "de": "JA",
+        "fr": "OUI",
+        "es": "SÍ"
+      },
+      "tilemap": null,
+      "ink": null,
+      "background": null,
+      "background_selected": 0,
+      "ink_selected": 1,
+      "source_tile_indices": [
+        153,
+        154
+      ]
+    },
+    {
+      "asset": "E1_A",
+      "id": "perfect",
+      "source": "PERFECT",
+      "rect": [
+        88,
+        72,
+        40,
+        8
+      ],
+      "translations": {
+        "ja": "完璧",
+        "de": "PERFEKT",
+        "fr": "PARFAIT",
+        "es": "PERFECTO"
+      },
+      "tilemap": null,
+      "ink": null,
+      "background": null,
+      "background_selected": 9,
+      "ink_selected": 4,
+      "source_tile_indices": [
+        155,
+        156,
+        157,
+        158,
+        159
+      ]
+    },
+    {
+      "asset": "E1_A",
+      "id": "total-small",
+      "source": "TOTAL",
+      "rect": [
+        0,
+        104,
+        32,
+        8
+      ],
+      "translations": {
+        "ja": "合計",
+        "de": "GESAMT",
+        "fr": "TOTAL",
+        "es": "TOTAL"
+      },
+      "tilemap": null,
+      "ink": null,
+      "background": null,
+      "background_selected": 9,
+      "ink_selected": 0,
+      "source_tile_indices": [
+        208,
+        209,
+        210,
+        211
+      ]
+    },
+    {
+      "asset": "E3_A",
+      "id": "enemy-fighter-0",
+      "source": "FIGHTER",
+      "rect": [
+        0,
+        128,
+        32,
+        8
+      ],
+      "translations": {
+        "ja": "戦闘機",
+        "de": "JÄGER",
+        "fr": "CHASSEUR",
+        "es": "CAZA"
+      },
+      "tilemap": null,
+      "ink": null,
+      "background": null,
+      "background_selected": 0,
+      "ink_selected": 9,
+      "source_tile_indices": [
+        256,
+        257,
+        258,
+        259
+      ]
+    },
+    {
+      "asset": "E3_A",
+      "id": "enemy-missile-1",
+      "source": "MISSILE",
+      "rect": [
+        32,
+        128,
+        32,
+        8
+      ],
+      "translations": {
+        "ja": "ミサイル",
+        "de": "RAKETE",
+        "fr": "MISSILE",
+        "es": "MISIL"
+      },
+      "tilemap": null,
+      "ink": null,
+      "background": null,
+      "background_selected": 0,
+      "ink_selected": 9,
+      "source_tile_indices": [
+        260,
+        261,
+        262,
+        263
+      ]
+    },
+    {
+      "asset": "E3_A",
+      "id": "enemy-hunter-2",
+      "source": "HUNTER",
+      "rect": [
+        0,
+        136,
+        32,
+        8
+      ],
+      "translations": {
+        "ja": "ハンター",
+        "de": "HETZER",
+        "fr": "TRAQUEUR",
+        "es": "CAZADOR"
+      },
+      "tilemap": null,
+      "ink": null,
+      "background": null,
+      "background_selected": 0,
+      "ink_selected": 9,
+      "source_tile_indices": [
+        272,
+        273,
+        274,
+        275
+      ]
+    },
+    {
+      "asset": "E3_A",
+      "id": "enemy-virus-3",
+      "source": "VIRUS",
+      "rect": [
+        32,
+        136,
+        32,
+        8
+      ],
+      "translations": {
+        "ja": "ウイルス",
+        "de": "VIRUS",
+        "fr": "VIRUS",
+        "es": "VIRUS"
+      },
+      "tilemap": null,
+      "ink": null,
+      "background": null,
+      "background_selected": 0,
+      "ink_selected": 9,
+      "source_tile_indices": [
+        276,
+        277,
+        278,
+        279
+      ]
+    },
+    {
+      "asset": "E3_A",
+      "id": "enemy-fighter-4",
+      "source": "FIGHTER",
+      "rect": [
+        16,
+        240,
+        32,
+        8
+      ],
+      "translations": {
+        "ja": "戦闘機",
+        "de": "JÄGER",
+        "fr": "CHASSEUR",
+        "es": "CAZA"
+      },
+      "tilemap": null,
+      "ink": null,
+      "background": null,
+      "background_selected": 0,
+      "ink_selected": 9,
+      "source_tile_indices": [
+        482,
+        483,
+        484,
+        485
+      ]
+    },
+    {
+      "asset": "E3_A",
+      "id": "enemy-hunter-5",
+      "source": "HUNTER",
+      "rect": [
+        16,
+        248,
+        32,
+        8
+      ],
+      "translations": {
+        "ja": "ハンター",
+        "de": "HETZER",
+        "fr": "TRAQUEUR",
+        "es": "CAZADOR"
+      },
+      "tilemap": null,
+      "ink": null,
+      "background": null,
+      "background_selected": 0,
+      "ink_selected": 9,
+      "source_tile_indices": [
+        498,
+        499,
+        500,
+        501
+      ]
+    },
+    {
+      "asset": "E3_A",
+      "id": "enemy-missile-6",
+      "source": "MISSILE",
+      "rect": [
+        64,
+        248,
+        32,
+        8
+      ],
+      "translations": {
+        "ja": "ミサイル",
+        "de": "RAKETE",
+        "fr": "MISSILE",
+        "es": "MISIL"
+      },
+      "tilemap": null,
+      "ink": null,
+      "background": null,
+      "background_selected": 0,
+      "ink_selected": 9,
+      "source_tile_indices": [
+        504,
+        505,
+        506,
+        507
+      ]
+    },
+    {
+      "asset": "E3_A",
+      "id": "enemy-virus-7",
+      "source": "VIRUS",
+      "rect": [
+        96,
+        248,
+        32,
+        8
+      ],
+      "translations": {
+        "ja": "ウイルス",
+        "de": "VIRUS",
+        "fr": "VIRUS",
+        "es": "VIRUS"
+      },
+      "tilemap": null,
+      "ink": null,
+      "background": null,
+      "background_selected": 0,
+      "ink_selected": 9,
+      "source_tile_indices": [
+        508,
+        509,
+        510,
+        511
+      ]
+    },
+    {
+      "asset": "E3_A",
+      "id": "pause",
+      "source": "PAUSE",
+      "rect": [
+        32,
+        144,
+        48,
+        16
+      ],
+      "translations": {
+        "ja": "一時停止",
+        "de": "PAUSE",
+        "fr": "PAUSE",
+        "es": "PAUSA"
+      },
+      "tilemap": null,
+      "ink": null,
+      "background": null,
+      "background_selected": 13,
+      "ink_selected": 1,
+      "source_tile_indices": [
+        292,
+        293,
+        294,
+        295,
+        296,
+        297,
+        308,
+        309,
+        310,
+        311,
+        312,
+        313
+      ]
+    },
+    {
+      "asset": "E3_A",
+      "id": "carrier",
+      "source": "CARRIER",
+      "rect": [
+        80,
+        232,
+        40,
+        8
+      ],
+      "translations": {
+        "ja": "空母",
+        "de": "TRÄGER",
+        "fr": "PORTE-NEFS",
+        "es": "PORTANAVES"
+      },
+      "tilemap": null,
+      "ink": null,
+      "background": null,
+      "background_selected": 15,
+      "ink_selected": 0,
+      "source_tile_indices": [
+        474,
+        475,
+        476,
+        477,
+        478
+      ]
+    },
+    {
+      "asset": "E3_A",
+      "id": "mothership",
+      "source": "MOTHERSHIP",
+      "rect": [
+        80,
+        240,
+        48,
+        8
+      ],
+      "translations": {
+        "ja": "母艦",
+        "de": "MUTTERSCHIFF",
+        "fr": "VAIS. MÈRE",
+        "es": "NAVE NODRIZA"
+      },
+      "tilemap": null,
+      "ink": null,
+      "background": null,
+      "background_selected": 15,
+      "ink_selected": 5,
+      "source_tile_indices": [
+        490,
+        491,
+        492,
+        493,
+        494,
+        495
+      ]
+    },
+    {
+      "asset": "E4_A",
+      "id": "control-select",
+      "source": "CONTROL SELECT",
+      "rect": [
+        0,
+        16,
+        64,
+        24
+      ],
+      "translations": {
+        "ja": "操作\n選択",
+        "de": "STEUERUNG\nWÄHLEN",
+        "fr": "CHOIX\nCOMMANDES",
+        "es": "ELEGIR\nCONTROLES"
+      },
+      "tilemap": null,
+      "ink": null,
+      "background": null,
+      "background_selected": 13,
+      "ink_selected": 1,
+      "source_tile_indices": [
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71
+      ]
+    },
+    {
+      "asset": "E4_A",
+      "id": "control",
+      "source": "CONTROL",
+      "rect": [
+        64,
+        24,
+        32,
+        8
+      ],
+      "translations": {
+        "ja": "操作",
+        "de": "STEUER.",
+        "fr": "COMMANDE",
+        "es": "CONTROL"
+      },
+      "tilemap": null,
+      "ink": null,
+      "background": null,
+      "background_selected": 15,
+      "ink_selected": 1,
+      "source_tile_indices": [
+        56,
+        57,
+        58,
+        59
+      ]
+    },
+    {
+      "asset": "E4_A",
+      "id": "view",
+      "source": "VIEW",
+      "rect": [
+        8,
+        56,
+        32,
+        8
+      ],
+      "translations": {
+        "ja": "視点",
+        "de": "SICHT",
+        "fr": "VUE",
+        "es": "VISTA"
+      },
+      "tilemap": null,
+      "ink": null,
+      "background": null,
+      "background_selected": 11,
+      "ink_selected": 9,
+      "source_tile_indices": [
+        113,
+        114,
+        115,
+        116
+      ]
+    },
+    {
+      "asset": "E4_A",
+      "id": "wingman",
+      "source": "WING MAN",
+      "rect": [
+        18,
+        148,
+        108,
+        8
+      ],
+      "translations": {
+        "ja": "ウイングマン",
+        "de": "FLÜGELMANN",
+        "fr": "AILIER",
+        "es": "COMPAÑERO"
+      },
+      "tilemap": null,
+      "ink": null,
+      "background": null,
+      "background_selected": 9,
+      "ink_selected": 0,
+      "source_tile_indices": [
+        290,
+        291,
+        292,
+        293,
+        294,
+        295,
+        296,
+        297,
+        298,
+        299,
+        300,
+        301,
+        302,
+        303,
+        306,
+        307,
+        308,
+        309,
+        310,
+        311,
+        312,
+        313,
+        314,
+        315,
+        316,
+        317,
+        318,
+        319
+      ]
+    },
+    {
+      "asset": "E9_A_96",
+      "id": "push-start",
+      "source": "PUSH START",
+      "rect": [
+        0,
+        16,
+        80,
+        8
+      ],
+      "translations": {
+        "ja": "STARTをおして",
+        "de": "START drücken",
+        "fr": "Appuyez sur START",
+        "es": "Pulsa START"
+      },
+      "tilemap": null,
+      "ink": null,
+      "background": null,
+      "background_selected": 15,
+      "ink_selected": 4,
+      "source_tile_indices": [
+        32,
+        33,
+        34,
+        35,
+        36,
+        37,
+        38,
+        39,
+        40,
+        41
+      ]
+    },
+    {
+      "asset": "W0_A",
+      "id": "hud-item",
+      "source": "ITEM",
+      "rect": [
+        0,
+        32,
+        24,
+        8
+      ],
+      "translations": {
+        "ja": "道具",
+        "de": "EXTRAS",
+        "fr": "OBJET",
+        "es": "OBJETO"
+      },
+      "tilemap": null,
+      "ink": null,
+      "background": null,
+      "background_selected": 15,
+      "ink_selected": 0,
+      "source_tile_indices": [
+        64,
+        65,
+        66
+      ]
+    },
+    {
+      "asset": "W0_A",
+      "id": "hud-blaster",
+      "source": "BLASTER",
+      "rect": [
+        32,
+        32,
+        32,
+        8
+      ],
+      "translations": {
+        "ja": "射撃",
+        "de": "FEUER",
+        "fr": "TIR",
+        "es": "DISPARO"
+      },
+      "tilemap": null,
+      "ink": null,
+      "background": null,
+      "background_selected": 15,
+      "ink_selected": 6,
+      "source_tile_indices": [
+        68,
+        69,
+        70,
+        71
+      ]
+    },
+    {
+      "asset": "W0_A",
+      "id": "hud-target",
+      "source": "TARGET",
+      "rect": [
+        0,
+        48,
+        32,
+        8
+      ],
+      "translations": {
+        "ja": "目標",
+        "de": "ZIEL",
+        "fr": "CIBLE",
+        "es": "BLANCO"
+      },
+      "tilemap": null,
+      "ink": null,
+      "background": null,
+      "background_selected": 15,
+      "ink_selected": 11,
+      "source_tile_indices": [
+        96,
+        97,
+        98,
+        99
+      ]
+    },
+    {
+      "asset": "W0_A",
+      "id": "hud-shield",
+      "source": "SHIELD",
+      "rect": [
+        36,
+        48,
+        28,
+        8
+      ],
+      "translations": {
+        "ja": "ｼｰﾙﾄﾞ",
+        "de": "SCHILD",
+        "fr": "BOUCL.",
+        "es": "ESCUDO"
+      },
+      "tilemap": null,
+      "ink": null,
+      "background": null,
+      "background_selected": 15,
+      "ink_selected": 6,
+      "source_tile_indices": [
+        100,
+        101,
+        102,
+        103
+      ]
+    },
+    {
+      "asset": "W1_A",
+      "id": "pause-continue",
+      "source": "CONTINUE BATTLE.",
+      "rect": [
+        0,
+        32,
+        80,
+        8
+      ],
+      "translations": {
+        "ja": "戦闘を続ける",
+        "de": "KAMPF FORTSETZEN",
+        "fr": "REPRENDRE LE COMBAT",
+        "es": "REANUDAR COMBATE"
+      },
+      "tilemap": null,
+      "ink": null,
+      "background": null,
+      "background_selected": 15,
+      "ink_selected": 1,
+      "source_tile_indices": [
+        64,
+        65,
+        66,
+        67,
+        68,
+        69,
+        70,
+        71,
+        72,
+        73
+      ]
+    },
+    {
+      "asset": "W1_A",
+      "id": "pause-return",
+      "source": "RETURN TO MAP.",
+      "rect": [
+        0,
+        40,
+        80,
+        8
+      ],
+      "translations": {
+        "ja": "マップに戻る",
+        "de": "ZUR KARTE",
+        "fr": "RETOUR À LA CARTE",
+        "es": "VOLVER AL MAPA"
+      },
+      "tilemap": null,
+      "ink": null,
+      "background": null,
+      "background_selected": 15,
+      "ink_selected": 0,
+      "source_tile_indices": [
+        80,
+        81,
+        82,
+        83,
+        84,
+        85,
+        86,
+        87,
+        88,
+        89
+      ]
+    },
+    {
+      "asset": "W1_A",
+      "id": "pause-view",
+      "source": "VIEW",
+      "rect": [
+        104,
+        32,
+        24,
+        8
+      ],
+      "translations": {
+        "ja": "視点",
+        "de": "SICHT",
+        "fr": "VUE",
+        "es": "VISTA"
+      },
+      "tilemap": null,
+      "ink": null,
+      "background": null,
+      "background_selected": 15,
+      "ink_selected": 1,
+      "source_tile_indices": [
+        77,
+        78,
+        79
+      ]
+    }
+  ],
+  "shared_oam_audit": [
+    {
+      "symbol": "OBJ_READY_R",
+      "address": 775068,
+      "description": "READY letter R; GAMEOBJ init_stageready",
+      "expected_hex": "44f8f8b03400f8b134f800b2360000b336",
+      "entries": [
+        {
+          "x": -8,
+          "y": -8,
+          "character": 176,
+          "attributes": 52,
+          "character_operand_address": 775071,
+          "attribute_operand_address": 775072
+        },
+        {
+          "x": 0,
+          "y": -8,
+          "character": 177,
+          "attributes": 52,
+          "character_operand_address": 775075,
+          "attribute_operand_address": 775076
+        },
+        {
+          "x": -8,
+          "y": 0,
+          "character": 178,
+          "attributes": 54,
+          "character_operand_address": 775079,
+          "attribute_operand_address": 775080
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "character": 179,
+          "attributes": 54,
+          "character_operand_address": 775083,
+          "attribute_operand_address": 775084
+        }
+      ],
+      "status": "localized_using_audited_private_W0_tiles_and_guarded_table_remap"
+    },
+    {
+      "symbol": "OBJ_READY_E",
+      "address": 775085,
+      "description": "READY letter E; GAMEOBJ init_stageready",
+      "expected_hex": "44f8f8b03400f8b434f800b0b60000b4b6",
+      "entries": [
+        {
+          "x": -8,
+          "y": -8,
+          "character": 176,
+          "attributes": 52,
+          "character_operand_address": 775088,
+          "attribute_operand_address": 775089
+        },
+        {
+          "x": 0,
+          "y": -8,
+          "character": 180,
+          "attributes": 52,
+          "character_operand_address": 775092,
+          "attribute_operand_address": 775093
+        },
+        {
+          "x": -8,
+          "y": 0,
+          "character": 176,
+          "attributes": 182,
+          "character_operand_address": 775096,
+          "attribute_operand_address": 775097
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "character": 180,
+          "attributes": 182,
+          "character_operand_address": 775100,
+          "attribute_operand_address": 775101
+        }
+      ],
+      "status": "localized_using_audited_private_W0_tiles_and_guarded_table_remap"
+    },
+    {
+      "symbol": "OBJ_READY_A",
+      "address": 775102,
+      "description": "READY letter A; GAMEOBJ init_stageready",
+      "expected_hex": "44f8f8b53400f8b574f800b2360000b276",
+      "entries": [
+        {
+          "x": -8,
+          "y": -8,
+          "character": 181,
+          "attributes": 52,
+          "character_operand_address": 775105,
+          "attribute_operand_address": 775106
+        },
+        {
+          "x": 0,
+          "y": -8,
+          "character": 181,
+          "attributes": 116,
+          "character_operand_address": 775109,
+          "attribute_operand_address": 775110
+        },
+        {
+          "x": -8,
+          "y": 0,
+          "character": 178,
+          "attributes": 54,
+          "character_operand_address": 775113,
+          "attribute_operand_address": 775114
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "character": 178,
+          "attributes": 118,
+          "character_operand_address": 775117,
+          "attribute_operand_address": 775118
+        }
+      ],
+      "status": "localized_using_audited_private_W0_tiles_and_guarded_table_remap"
+    },
+    {
+      "symbol": "OBJ_READY_D",
+      "address": 775119,
+      "description": "READY letter D; GAMEOBJ init_stageready",
+      "expected_hex": "44f8f8b63400f8b734f800b6b60000b7b6",
+      "entries": [
+        {
+          "x": -8,
+          "y": -8,
+          "character": 182,
+          "attributes": 52,
+          "character_operand_address": 775122,
+          "attribute_operand_address": 775123
+        },
+        {
+          "x": 0,
+          "y": -8,
+          "character": 183,
+          "attributes": 52,
+          "character_operand_address": 775126,
+          "attribute_operand_address": 775127
+        },
+        {
+          "x": -8,
+          "y": 0,
+          "character": 182,
+          "attributes": 182,
+          "character_operand_address": 775130,
+          "attribute_operand_address": 775131
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "character": 183,
+          "attributes": 182,
+          "character_operand_address": 775134,
+          "attribute_operand_address": 775135
+        }
+      ],
+      "status": "localized_using_audited_private_W0_tiles_and_guarded_table_remap"
+    },
+    {
+      "symbol": "OBJ_READY_Y",
+      "address": 775136,
+      "description": "READY letter Y; GAMEOBJ init_stageready",
+      "expected_hex": "44f8f8b83400f8b874f800b9360000b976",
+      "entries": [
+        {
+          "x": -8,
+          "y": -8,
+          "character": 184,
+          "attributes": 52,
+          "character_operand_address": 775139,
+          "attribute_operand_address": 775140
+        },
+        {
+          "x": 0,
+          "y": -8,
+          "character": 184,
+          "attributes": 116,
+          "character_operand_address": 775143,
+          "attribute_operand_address": 775144
+        },
+        {
+          "x": -8,
+          "y": 0,
+          "character": 185,
+          "attributes": 54,
+          "character_operand_address": 775147,
+          "attribute_operand_address": 775148
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "character": 185,
+          "attributes": 118,
+          "character_operand_address": 775151,
+          "attribute_operand_address": 775152
+        }
+      ],
+      "status": "localized_using_audited_private_W0_tiles_and_guarded_table_remap"
+    },
+    {
+      "symbol": "OBJ_TARGET",
+      "address": 775402,
+      "description": "Large TARGET; MISSOBJ Set_enemytargetOBJ",
+      "expected_hex": "4ce8f85130e8006130f0f85230f0006230f8f8ab30f800ac3000f853300000633008f86030080060b010f8513010006130",
+      "entries": [
+        {
+          "x": -24,
+          "y": -8,
+          "character": 81,
+          "attributes": 48,
+          "character_operand_address": 775405,
+          "attribute_operand_address": 775406
+        },
+        {
+          "x": -24,
+          "y": 0,
+          "character": 97,
+          "attributes": 48,
+          "character_operand_address": 775409,
+          "attribute_operand_address": 775410
+        },
+        {
+          "x": -16,
+          "y": -8,
+          "character": 82,
+          "attributes": 48,
+          "character_operand_address": 775413,
+          "attribute_operand_address": 775414
+        },
+        {
+          "x": -16,
+          "y": 0,
+          "character": 98,
+          "attributes": 48,
+          "character_operand_address": 775417,
+          "attribute_operand_address": 775418
+        },
+        {
+          "x": -8,
+          "y": -8,
+          "character": 171,
+          "attributes": 48,
+          "character_operand_address": 775421,
+          "attribute_operand_address": 775422
+        },
+        {
+          "x": -8,
+          "y": 0,
+          "character": 172,
+          "attributes": 48,
+          "character_operand_address": 775425,
+          "attribute_operand_address": 775426
+        },
+        {
+          "x": 0,
+          "y": -8,
+          "character": 83,
+          "attributes": 48,
+          "character_operand_address": 775429,
+          "attribute_operand_address": 775430
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "character": 99,
+          "attributes": 48,
+          "character_operand_address": 775433,
+          "attribute_operand_address": 775434
+        },
+        {
+          "x": 8,
+          "y": -8,
+          "character": 96,
+          "attributes": 48,
+          "character_operand_address": 775437,
+          "attribute_operand_address": 775438
+        },
+        {
+          "x": 8,
+          "y": 0,
+          "character": 96,
+          "attributes": 176,
+          "character_operand_address": 775441,
+          "attribute_operand_address": 775442
+        },
+        {
+          "x": 16,
+          "y": -8,
+          "character": 81,
+          "attributes": 48,
+          "character_operand_address": 775445,
+          "attribute_operand_address": 775446
+        },
+        {
+          "x": 16,
+          "y": 0,
+          "character": 97,
+          "attributes": 48,
+          "character_operand_address": 775449,
+          "attribute_operand_address": 775450
+        }
+      ],
+      "status": "localized_using_audited_private_W0_tiles_and_guarded_table_remap"
+    },
+    {
+      "symbol": "OBJ_ENEMYGONE",
+      "address": 774479,
+      "description": "ENEMY GONE; GAMEOBJ demo_enemygone",
+      "expected_hex": "60b00060b2b0f86032b8f8ba32b80058b2c00060b2c0f86032c80058b2c8f8bb32d0006132d0f8bd32e00055b2e0f85532e80055b2e8f85832f0006132f0f85132000055b200f8553208004f3208f8603218f8ab321800ac322000623220f85232280058b228f8ba323000633230f85332380060b238f8603248f861b24800ad32",
+      "entries": [
+        {
+          "x": -80,
+          "y": 0,
+          "character": 96,
+          "attributes": 178,
+          "character_operand_address": 774482,
+          "attribute_operand_address": 774483
+        },
+        {
+          "x": -80,
+          "y": -8,
+          "character": 96,
+          "attributes": 50,
+          "character_operand_address": 774486,
+          "attribute_operand_address": 774487
+        },
+        {
+          "x": -72,
+          "y": -8,
+          "character": 186,
+          "attributes": 50,
+          "character_operand_address": 774490,
+          "attribute_operand_address": 774491
+        },
+        {
+          "x": -72,
+          "y": 0,
+          "character": 88,
+          "attributes": 178,
+          "character_operand_address": 774494,
+          "attribute_operand_address": 774495
+        },
+        {
+          "x": -64,
+          "y": 0,
+          "character": 96,
+          "attributes": 178,
+          "character_operand_address": 774498,
+          "attribute_operand_address": 774499
+        },
+        {
+          "x": -64,
+          "y": -8,
+          "character": 96,
+          "attributes": 50,
+          "character_operand_address": 774502,
+          "attribute_operand_address": 774503
+        },
+        {
+          "x": -56,
+          "y": 0,
+          "character": 88,
+          "attributes": 178,
+          "character_operand_address": 774506,
+          "attribute_operand_address": 774507
+        },
+        {
+          "x": -56,
+          "y": -8,
+          "character": 187,
+          "attributes": 50,
+          "character_operand_address": 774510,
+          "attribute_operand_address": 774511
+        },
+        {
+          "x": -48,
+          "y": 0,
+          "character": 97,
+          "attributes": 50,
+          "character_operand_address": 774514,
+          "attribute_operand_address": 774515
+        },
+        {
+          "x": -48,
+          "y": -8,
+          "character": 189,
+          "attributes": 50,
+          "character_operand_address": 774518,
+          "attribute_operand_address": 774519
+        },
+        {
+          "x": -32,
+          "y": 0,
+          "character": 85,
+          "attributes": 178,
+          "character_operand_address": 774522,
+          "attribute_operand_address": 774523
+        },
+        {
+          "x": -32,
+          "y": -8,
+          "character": 85,
+          "attributes": 50,
+          "character_operand_address": 774526,
+          "attribute_operand_address": 774527
+        },
+        {
+          "x": -24,
+          "y": 0,
+          "character": 85,
+          "attributes": 178,
+          "character_operand_address": 774530,
+          "attribute_operand_address": 774531
+        },
+        {
+          "x": -24,
+          "y": -8,
+          "character": 88,
+          "attributes": 50,
+          "character_operand_address": 774534,
+          "attribute_operand_address": 774535
+        },
+        {
+          "x": -16,
+          "y": 0,
+          "character": 97,
+          "attributes": 50,
+          "character_operand_address": 774538,
+          "attribute_operand_address": 774539
+        },
+        {
+          "x": -16,
+          "y": -8,
+          "character": 81,
+          "attributes": 50,
+          "character_operand_address": 774542,
+          "attribute_operand_address": 774543
+        },
+        {
+          "x": 0,
+          "y": 0,
+          "character": 85,
+          "attributes": 178,
+          "character_operand_address": 774546,
+          "attribute_operand_address": 774547
+        },
+        {
+          "x": 0,
+          "y": -8,
+          "character": 85,
+          "attributes": 50,
+          "character_operand_address": 774550,
+          "attribute_operand_address": 774551
+        },
+        {
+          "x": 8,
+          "y": 0,
+          "character": 79,
+          "attributes": 50,
+          "character_operand_address": 774554,
+          "attribute_operand_address": 774555
+        },
+        {
+          "x": 8,
+          "y": -8,
+          "character": 96,
+          "attributes": 50,
+          "character_operand_address": 774558,
+          "attribute_operand_address": 774559
+        },
+        {
+          "x": 24,
+          "y": -8,
+          "character": 171,
+          "attributes": 50,
+          "character_operand_address": 774562,
+          "attribute_operand_address": 774563
+        },
+        {
+          "x": 24,
+          "y": 0,
+          "character": 172,
+          "attributes": 50,
+          "character_operand_address": 774566,
+          "attribute_operand_address": 774567
+        },
+        {
+          "x": 32,
+          "y": 0,
+          "character": 98,
+          "attributes": 50,
+          "character_operand_address": 774570,
+          "attribute_operand_address": 774571
+        },
+        {
+          "x": 32,
+          "y": -8,
+          "character": 82,
+          "attributes": 50,
+          "character_operand_address": 774574,
+          "attribute_operand_address": 774575
+        },
+        {
+          "x": 40,
+          "y": 0,
+          "character": 88,
+          "attributes": 178,
+          "character_operand_address": 774578,
+          "attribute_operand_address": 774579
+        },
+        {
+          "x": 40,
+          "y": -8,
+          "character": 186,
+          "attributes": 50,
+          "character_operand_address": 774582,
+          "attribute_operand_address": 774583
+        },
+        {
+          "x": 48,
+          "y": 0,
+          "character": 99,
+          "attributes": 50,
+          "character_operand_address": 774586,
+          "attribute_operand_address": 774587
+        },
+        {
+          "x": 48,
+          "y": -8,
+          "character": 83,
+          "attributes": 50,
+          "character_operand_address": 774590,
+          "attribute_operand_address": 774591
+        },
+        {
+          "x": 56,
+          "y": 0,
+          "character": 96,
+          "attributes": 178,
+          "character_operand_address": 774594,
+          "attribute_operand_address": 774595
+        },
+        {
+          "x": 56,
+          "y": -8,
+          "character": 96,
+          "attributes": 50,
+          "character_operand_address": 774598,
+          "attribute_operand_address": 774599
+        },
+        {
+          "x": 72,
+          "y": -8,
+          "character": 97,
+          "attributes": 178,
+          "character_operand_address": 774602,
+          "attribute_operand_address": 774603
+        },
+        {
+          "x": 72,
+          "y": 0,
+          "character": 173,
+          "attributes": 50,
+          "character_operand_address": 774606,
+          "attribute_operand_address": 774607
+        }
+      ],
+      "status": "localized_using_audited_private_W0_tiles_and_guarded_table_remap"
+    },
+    {
+      "symbol": "OBJ_CLEARTIME",
+      "address": 776213,
+      "description": "CLEAR TIME; GAMEOBJ disp_cleartotalobj",
+      "expected_hex": "5200005334000853b4080054340808643410006034100860b418005234180862342000ab342008ac343000513430086134380061b4380861344000bb34400858b448006034480860b4",
+      "entries": [
+        {
+          "x": 0,
+          "y": 0,
+          "character": 83,
+          "attributes": 52,
+          "character_operand_address": 776216,
+          "attribute_operand_address": 776217
+        },
+        {
+          "x": 0,
+          "y": 8,
+          "character": 83,
+          "attributes": 180,
+          "character_operand_address": 776220,
+          "attribute_operand_address": 776221
+        },
+        {
+          "x": 8,
+          "y": 0,
+          "character": 84,
+          "attributes": 52,
+          "character_operand_address": 776224,
+          "attribute_operand_address": 776225
+        },
+        {
+          "x": 8,
+          "y": 8,
+          "character": 100,
+          "attributes": 52,
+          "character_operand_address": 776228,
+          "attribute_operand_address": 776229
+        },
+        {
+          "x": 16,
+          "y": 0,
+          "character": 96,
+          "attributes": 52,
+          "character_operand_address": 776232,
+          "attribute_operand_address": 776233
+        },
+        {
+          "x": 16,
+          "y": 8,
+          "character": 96,
+          "attributes": 180,
+          "character_operand_address": 776236,
+          "attribute_operand_address": 776237
+        },
+        {
+          "x": 24,
+          "y": 0,
+          "character": 82,
+          "attributes": 52,
+          "character_operand_address": 776240,
+          "attribute_operand_address": 776241
+        },
+        {
+          "x": 24,
+          "y": 8,
+          "character": 98,
+          "attributes": 52,
+          "character_operand_address": 776244,
+          "attribute_operand_address": 776245
+        },
+        {
+          "x": 32,
+          "y": 0,
+          "character": 171,
+          "attributes": 52,
+          "character_operand_address": 776248,
+          "attribute_operand_address": 776249
+        },
+        {
+          "x": 32,
+          "y": 8,
+          "character": 172,
+          "attributes": 52,
+          "character_operand_address": 776252,
+          "attribute_operand_address": 776253
+        },
+        {
+          "x": 48,
+          "y": 0,
+          "character": 81,
+          "attributes": 52,
+          "character_operand_address": 776256,
+          "attribute_operand_address": 776257
+        },
+        {
+          "x": 48,
+          "y": 8,
+          "character": 97,
+          "attributes": 52,
+          "character_operand_address": 776260,
+          "attribute_operand_address": 776261
+        },
+        {
+          "x": 56,
+          "y": 0,
+          "character": 97,
+          "attributes": 180,
+          "character_operand_address": 776264,
+          "attribute_operand_address": 776265
+        },
+        {
+          "x": 56,
+          "y": 8,
+          "character": 97,
+          "attributes": 52,
+          "character_operand_address": 776268,
+          "attribute_operand_address": 776269
+        },
+        {
+          "x": 64,
+          "y": 0,
+          "character": 187,
+          "attributes": 52,
+          "character_operand_address": 776272,
+          "attribute_operand_address": 776273
+        },
+        {
+          "x": 64,
+          "y": 8,
+          "character": 88,
+          "attributes": 180,
+          "character_operand_address": 776276,
+          "attribute_operand_address": 776277
+        },
+        {
+          "x": 72,
+          "y": 0,
+          "character": 96,
+          "attributes": 52,
+          "character_operand_address": 776280,
+          "attribute_operand_address": 776281
+        },
+        {
+          "x": 72,
+          "y": 8,
+          "character": 96,
+          "attributes": 180,
+          "character_operand_address": 776284,
+          "attribute_operand_address": 776285
+        }
+      ],
+      "status": "localized_using_audited_private_W0_tiles_and_guarded_table_remap"
+    },
+    {
+      "symbol": "OBJ_TOTALTIME",
+      "address": 776286,
+      "description": "TOTAL TIME; GAMEOBJ disp_cleartotalobj",
+      "expected_hex": "490000cc32080070321000cc321800cd322000ce323000cc323800cf324000dc324800dd32",
+      "entries": [
+        {
+          "x": 0,
+          "y": 0,
+          "character": 204,
+          "attributes": 50,
+          "character_operand_address": 776289,
+          "attribute_operand_address": 776290
+        },
+        {
+          "x": 8,
+          "y": 0,
+          "character": 112,
+          "attributes": 50,
+          "character_operand_address": 776293,
+          "attribute_operand_address": 776294
+        },
+        {
+          "x": 16,
+          "y": 0,
+          "character": 204,
+          "attributes": 50,
+          "character_operand_address": 776297,
+          "attribute_operand_address": 776298
+        },
+        {
+          "x": 24,
+          "y": 0,
+          "character": 205,
+          "attributes": 50,
+          "character_operand_address": 776301,
+          "attribute_operand_address": 776302
+        },
+        {
+          "x": 32,
+          "y": 0,
+          "character": 206,
+          "attributes": 50,
+          "character_operand_address": 776305,
+          "attribute_operand_address": 776306
+        },
+        {
+          "x": 48,
+          "y": 0,
+          "character": 204,
+          "attributes": 50,
+          "character_operand_address": 776309,
+          "attribute_operand_address": 776310
+        },
+        {
+          "x": 56,
+          "y": 0,
+          "character": 207,
+          "attributes": 50,
+          "character_operand_address": 776313,
+          "attribute_operand_address": 776314
+        },
+        {
+          "x": 64,
+          "y": 0,
+          "character": 220,
+          "attributes": 50,
+          "character_operand_address": 776317,
+          "attribute_operand_address": 776318
+        },
+        {
+          "x": 72,
+          "y": 0,
+          "character": 221,
+          "attributes": 50,
+          "character_operand_address": 776321,
+          "attribute_operand_address": 776322
+        }
+      ],
+      "status": "localized_using_audited_private_W0_tiles_and_guarded_table_remap"
+    }
+  ],
+  "private_oam_pool_audit": {
+    "tiles": [
+      107,
+      108,
+      109,
+      112,
+      113,
+      114,
+      115,
+      116,
+      117,
+      118,
+      119,
+      120,
+      121,
+      122,
+      123,
+      125
+    ],
+    "static_consumers": {
+      "OBJ_BS_MESSAGE5": {
+        "tiles": [
+          107,
+          108,
+          109
+        ],
+        "archive": "E1 record sprites"
+      },
+      "OBJ_BS_MESSAGE6": {
+        "tiles": [
+          112,
+          113,
+          114,
+          115,
+          116,
+          117,
+          118,
+          119,
+          120,
+          121,
+          122,
+          123,
+          125
+        ],
+        "archive": "E1 record sprites"
+      },
+      "OBJ_ENEMYGONE": {
+        "tiles": [
+          107,
+          108,
+          109,
+          122,
+          123,
+          125
+        ],
+        "archive": "W0"
+      },
+      "OBJ_TITLEFACE1": {
+        "tiles": [
+          107,
+          108,
+          109,
+          112,
+          113,
+          114,
+          115,
+          116,
+          117,
+          118,
+          119,
+          120,
+          121,
+          122,
+          123,
+          125
+        ],
+        "archive": "E6/E8 title sprites"
+      },
+      "OBJ_READY_R": {
+        "tiles": [
+          112,
+          113,
+          114,
+          115
+        ],
+        "archive": "W0"
+      },
+      "OBJ_READY_E": {
+        "tiles": [
+          112,
+          116
+        ],
+        "archive": "W0"
+      },
+      "OBJ_READY_A": {
+        "tiles": [
+          114,
+          117
+        ],
+        "archive": "W0"
+      },
+      "OBJ_READY_D": {
+        "tiles": [
+          118,
+          119
+        ],
+        "archive": "W0"
+      },
+      "OBJ_READY_Y": {
+        "tiles": [
+          120,
+          121
+        ],
+        "archive": "W0"
+      },
+      "OBJ_TARGET": {
+        "tiles": [
+          107,
+          108
+        ],
+        "archive": "W0"
+      },
+      "OBJ_CLEARTIME": {
+        "tiles": [
+          107,
+          108,
+          123
+        ],
+        "archive": "W0"
+      }
+    },
+    "numeric_consumers": {
+      "NDATA_0": [
+        16,
+        18,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        33,
+        36,
+        38,
+        39,
+        40,
+        124
+      ],
+      "XDATA_0": [
+        16,
+        18,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        33,
+        36,
+        38,
+        39,
+        40,
+        124
+      ],
+      "WNUMBER_DATAH": [
+        16,
+        21,
+        22,
+        23,
+        24,
+        25,
+        36,
+        39,
+        124
+      ],
+      "WNUMBER_DATAL": [
+        18,
+        20,
+        21,
+        23,
+        25,
+        33,
+        38,
+        39,
+        40,
+        124
+      ],
+      "NUMBER_DATA": [
+        48,
+        49,
+        50,
+        51,
+        52,
+        53,
+        54,
+        55,
+        56,
+        57
+      ]
+    },
+    "dynamic_review": [
+      "SPRITES SetEnemyNumber/SetSpecialWeapon/SprGameTimer_l -> NDATA_0",
+      "GAMEOBJ WOBJ_byte/WOBJ_digit -> WNUMBER_DATAH/L",
+      "GAMEOBJ OBJ_three -> NUMBER_DATA",
+      "SPRDATA SpritesMissionData/SprBoostData -> W0 HUD40..67",
+      "W1 swap buffers -> W0 VRAM tile region80..bf"
+    ],
+    "excluded_numeric_union_tiles": [
+      18,
+      20,
+      21,
+      24,
+      33,
+      36,
+      48,
+      124
+    ]
+  },
+  "oam_word_labels": {
+    "ready": {
+      "ja": "じゅんび",
+      "de": "BEREIT",
+      "fr": "PRET",
+      "es": "LISTO"
+    },
+    "target": {
+      "ja": "目標",
+      "de": "ZIEL",
+      "fr": "CIBLE",
+      "es": "BLANCO"
+    },
+    "enemy-gone": {
+      "ja": "全滅",
+      "de": "ALLE BESIEGT",
+      "fr": "ENNEMI VAINCU",
+      "es": "ENEMIGO VENCIDO"
+    },
+    "clear-time": {
+      "ja": "クリア時間",
+      "de": "ZEIT",
+      "fr": "TEMPS",
+      "es": "TIEMPO"
+    },
+    "total-time": {
+      "ja": "合計時間",
+      "de": "GESAMT",
+      "fr": "TOTAL",
+      "es": "TOTAL"
+    }
+  },
+  "oam_allocations": {
+    "ja": {
+      "glyph_tiles": {
+        "U+0020": 107,
+        "U+3058": 108,
+        "U+3073": 109,
+        "U+3085": 112,
+        "U+3093": 113,
+        "U+30A2": 114,
+        "U+30AF": 115,
+        "U+30EA": 116,
+        "U+5168": 117,
+        "U+5408": 118,
+        "U+6642": 119,
+        "U+6A19": 120,
+        "U+6EC5": 121,
+        "U+76EE": 122,
+        "U+8A08": 123,
+        "U+9593": 125
+      },
+      "letters": 15,
+      "tiles_used": 16,
+      "ready_groups": [
+        "じ",
+        "ゅ",
+        "ん",
+        "び",
+        ""
+      ],
+      "words": {
+        "ready": "じゅんび",
+        "target": "目標",
+        "enemy-gone": "全滅",
+        "clear-time": "クリア時間",
+        "total-time": "合計時間"
+      },
+      "word_bounds": {
+        "target": {
+          "source_rect": [
+            -24,
+            -8,
+            48,
+            16
+          ],
+          "text": "目標"
+        },
+        "enemy-gone": {
+          "source_rect": [
+            -80,
+            -8,
+            160,
+            16
+          ],
+          "text": "全滅"
+        },
+        "clear-time": {
+          "source_rect": [
+            0,
+            0,
+            80,
+            16
+          ],
+          "text": "クリア時間"
+        },
+        "total-time": {
+          "source_rect": [
+            0,
+            0,
+            80,
+            8
+          ],
+          "text": "合計時間"
+        }
+      }
+    },
+    "de": {
+      "glyph_tiles": {
+        "U+0020": 107,
+        "U+0041": 108,
+        "U+0042": 109,
+        "U+0045": 112,
+        "U+0047": 113,
+        "U+0049": 114,
+        "U+004C": 115,
+        "U+004D": 116,
+        "U+0052": 117,
+        "U+0053": 118,
+        "U+0054": 119,
+        "U+005A": 120
+      },
+      "letters": 11,
+      "tiles_used": 12,
+      "ready_groups": [
+        "BE",
+        "R",
+        "E",
+        "I",
+        "T"
+      ],
+      "words": {
+        "ready": "BEREIT",
+        "target": "ZIEL",
+        "enemy-gone": "ALLE BESIEGT",
+        "clear-time": "ZEIT",
+        "total-time": "GESAMT"
+      },
+      "word_bounds": {
+        "target": {
+          "source_rect": [
+            -24,
+            -8,
+            48,
+            16
+          ],
+          "text": "ZIEL"
+        },
+        "enemy-gone": {
+          "source_rect": [
+            -80,
+            -8,
+            160,
+            16
+          ],
+          "text": "ALLE BESIEGT"
+        },
+        "clear-time": {
+          "source_rect": [
+            0,
+            0,
+            80,
+            16
+          ],
+          "text": "ZEIT"
+        },
+        "total-time": {
+          "source_rect": [
+            0,
+            0,
+            80,
+            8
+          ],
+          "text": "GESAMT"
+        }
+      }
+    },
+    "fr": {
+      "glyph_tiles": {
+        "U+0020": 107,
+        "U+0041": 108,
+        "U+0042": 109,
+        "U+0043": 112,
+        "U+0045": 113,
+        "U+0049": 114,
+        "U+004C": 115,
+        "U+004D": 116,
+        "U+004E": 117,
+        "U+004F": 118,
+        "U+0050": 119,
+        "U+0052": 120,
+        "U+0053": 121,
+        "U+0054": 122,
+        "U+0055": 123,
+        "U+0056": 125
+      },
+      "letters": 15,
+      "tiles_used": 16,
+      "ready_groups": [
+        "P",
+        "R",
+        "E",
+        "T",
+        ""
+      ],
+      "words": {
+        "ready": "PRET",
+        "target": "CIBLE",
+        "enemy-gone": "ENNEMI VAINCU",
+        "clear-time": "TEMPS",
+        "total-time": "TOTAL"
+      },
+      "word_bounds": {
+        "target": {
+          "source_rect": [
+            -24,
+            -8,
+            48,
+            16
+          ],
+          "text": "CIBLE"
+        },
+        "enemy-gone": {
+          "source_rect": [
+            -80,
+            -8,
+            160,
+            16
+          ],
+          "text": "ENNEMI VAINCU"
+        },
+        "clear-time": {
+          "source_rect": [
+            0,
+            0,
+            80,
+            16
+          ],
+          "text": "TEMPS"
+        },
+        "total-time": {
+          "source_rect": [
+            0,
+            0,
+            80,
+            8
+          ],
+          "text": "TOTAL"
+        }
+      }
+    },
+    "es": {
+      "glyph_tiles": {
+        "U+0020": 107,
+        "U+0041": 108,
+        "U+0042": 109,
+        "U+0043": 112,
+        "U+0044": 113,
+        "U+0045": 114,
+        "U+0047": 115,
+        "U+0049": 116,
+        "U+004C": 117,
+        "U+004D": 118,
+        "U+004E": 119,
+        "U+004F": 120,
+        "U+0050": 121,
+        "U+0053": 122,
+        "U+0054": 123,
+        "U+0056": 125
+      },
+      "letters": 15,
+      "tiles_used": 16,
+      "ready_groups": [
+        "L",
+        "I",
+        "S",
+        "T",
+        "O"
+      ],
+      "words": {
+        "ready": "LISTO",
+        "target": "BLANCO",
+        "enemy-gone": "ENEMIGO VENCIDO",
+        "clear-time": "TIEMPO",
+        "total-time": "TOTAL"
+      },
+      "word_bounds": {
+        "target": {
+          "source_rect": [
+            -24,
+            -8,
+            48,
+            16
+          ],
+          "text": "BLANCO"
+        },
+        "enemy-gone": {
+          "source_rect": [
+            -80,
+            -8,
+            160,
+            16
+          ],
+          "text": "ENEMIGO VENCIDO"
+        },
+        "clear-time": {
+          "source_rect": [
+            0,
+            0,
+            80,
+            16
+          ],
+          "text": "TIEMPO"
+        },
+        "total-time": {
+          "source_rect": [
+            0,
+            0,
+            80,
+            8
+          ],
+          "text": "TOTAL"
+        }
+      }
+    }
+  },
+  "oam_rom_patches": {
+    "ja": [
+      {
+        "symbol": "OBJ_READY_R",
+        "address": 775068,
+        "size": 17,
+        "expected_crc32": "0b48d7ee",
+        "output_crc32": "bc8a7f38",
+        "output_hex": "4420fcac3400f8ab34f800ab360000ab36"
+      },
+      {
+        "symbol": "OBJ_READY_E",
+        "address": 775085,
+        "size": 17,
+        "expected_crc32": "b3b618d4",
+        "output_crc32": "01d5979a",
+        "output_hex": "4410fcb03400f8ab34f800ab360000ab36"
+      },
+      {
+        "symbol": "OBJ_READY_A",
+        "address": 775102,
+        "size": 17,
+        "expected_crc32": "37556a2f",
+        "output_crc32": "7afd4872",
+        "output_hex": "4400fcb13400f8ab34f800ab360000ab36"
+      },
+      {
+        "symbol": "OBJ_READY_D",
+        "address": 775119,
+        "size": 17,
+        "expected_crc32": "5d3758bf",
+        "output_crc32": "b521bbde",
+        "output_hex": "44f0fcad3400f8ab34f800ab360000ab36"
+      },
+      {
+        "symbol": "OBJ_READY_Y",
+        "address": 775136,
+        "size": 17,
+        "expected_crc32": "fc62b8cc",
+        "output_crc32": "b48c0a44",
+        "output_hex": "44f8f8ab3400f8ab34f800ab360000ab36"
+      },
+      {
+        "symbol": "OBJ_TARGET",
+        "address": 775402,
+        "size": 49,
+        "expected_crc32": "bf59e8b3",
+        "output_crc32": "991ae079",
+        "output_hex": "4cf8fcba3000fcb830f0f8ab30f000ab30f8f8ab30f800ab3000f8ab300000ab3008f8ab300800ab3010f8ab301000ab30"
+      },
+      {
+        "symbol": "OBJ_ENEMYGONE",
+        "address": 774479,
+        "size": 129,
+        "expected_crc32": "2c024f76",
+        "output_crc32": "dbac3c75",
+        "output_hex": "60f8fcb53200fcb932b8f8ab32b800ab32c000ab32c0f8ab32c800ab32c8f8ab32d000ab32d0f8ab32e000ab32e0f8ab32e800ab32e8f8ab32f000ab32f0f8ab320000ab3200f8ab320800ab3208f8ab3218f8ab321800ab322000ab3220f8ab322800ab3228f8ab323000ab3230f8ab323800ab3238f8ab3248f8ab324800ab32"
+      },
+      {
+        "symbol": "OBJ_CLEARTIME",
+        "address": 776213,
+        "size": 73,
+        "expected_crc32": "3e183d71",
+        "output_crc32": "cefb6982",
+        "output_hex": "521404b3341c04b4342404b2342c04b7343404bd341008ab341800ab341808ab342000ab342008ab343000ab343008ab343800ab343808ab344000ab344008ab344800ab344808ab34"
+      },
+      {
+        "symbol": "OBJ_TOTALTIME",
+        "address": 776286,
+        "size": 37,
+        "expected_crc32": "44f2f41c",
+        "output_crc32": "ebbbaa34",
+        "output_hex": "491800b6322000bb322800b7323000bd322000ab323000ab323800ab324000ab324800ab32"
+      }
+    ],
+    "de": [
+      {
+        "symbol": "OBJ_READY_R",
+        "address": 775068,
+        "size": 17,
+        "expected_crc32": "0b48d7ee",
+        "output_crc32": "d4289687",
+        "output_hex": "4418fcad3420fcb034f800ab360000ab36"
+      },
+      {
+        "symbol": "OBJ_READY_E",
+        "address": 775085,
+        "size": 17,
+        "expected_crc32": "b3b618d4",
+        "output_crc32": "8576f9f7",
+        "output_hex": "4410fcb53400f8ab34f800ab360000ab36"
+      },
+      {
+        "symbol": "OBJ_READY_A",
+        "address": 775102,
+        "size": 17,
+        "expected_crc32": "37556a2f",
+        "output_crc32": "e7f2a904",
+        "output_hex": "4400fcb03400f8ab34f800ab360000ab36"
+      },
+      {
+        "symbol": "OBJ_READY_D",
+        "address": 775119,
+        "size": 17,
+        "expected_crc32": "5d3758bf",
+        "output_crc32": "85073344",
+        "output_hex": "44f0fcb23400f8ab34f800ab360000ab36"
+      },
+      {
+        "symbol": "OBJ_READY_Y",
+        "address": 775136,
+        "size": 17,
+        "expected_crc32": "fc62b8cc",
+        "output_crc32": "e78363b7",
+        "output_hex": "44e0fcb73400f8ab34f800ab360000ab36"
+      },
+      {
+        "symbol": "OBJ_TARGET",
+        "address": 775402,
+        "size": 49,
+        "expected_crc32": "bf59e8b3",
+        "output_crc32": "215cb345",
+        "output_hex": "4cf0fcb830f8fcb23000fcb03008fcb330f8f8ab30f800ab3000f8ab300000ab3008f8ab300800ab3010f8ab301000ab30"
+      },
+      {
+        "symbol": "OBJ_ENEMYGONE",
+        "address": 774479,
+        "size": 129,
+        "expected_crc32": "2c024f76",
+        "output_crc32": "ac802a9c",
+        "output_hex": "60d0fcac32d8fcb332e0fcb332e8fcb032f8fcad3200fcb03208fcb63210fcb23218fcb03220fcb13228fcb732e0f8ab32e800ab32e8f8ab32f000ab32f0f8ab320000ab3200f8ab320800ab3208f8ab3218f8ab321800ab322000ab3220f8ab322800ab3228f8ab323000ab3230f8ab323800ab3238f8ab3248f8ab324800ab32"
+      },
+      {
+        "symbol": "OBJ_CLEARTIME",
+        "address": 776213,
+        "size": 73,
+        "expected_crc32": "3e183d71",
+        "output_crc32": "8e294873",
+        "output_hex": "521804b8342004b0342804b2343004b7341000ab341008ab341800ab341808ab342000ab342008ab343000ab343008ab343800ab343808ab344000ab344008ab344800ab344808ab34"
+      },
+      {
+        "symbol": "OBJ_TOTALTIME",
+        "address": 776286,
+        "size": 37,
+        "expected_crc32": "44f2f41c",
+        "output_crc32": "22f952c8",
+        "output_hex": "491000b1321800b0322000b6322800ac323000b4323800b7323800ab324000ab324800ab32"
+      }
+    ],
+    "fr": [
+      {
+        "symbol": "OBJ_READY_R",
+        "address": 775068,
+        "size": 17,
+        "expected_crc32": "0b48d7ee",
+        "output_crc32": "950078b9",
+        "output_hex": "4420fcb73400f8ab34f800ab360000ab36"
+      },
+      {
+        "symbol": "OBJ_READY_E",
+        "address": 775085,
+        "size": 17,
+        "expected_crc32": "b3b618d4",
+        "output_crc32": "328c89ac",
+        "output_hex": "4410fcb83400f8ab34f800ab360000ab36"
+      },
+      {
+        "symbol": "OBJ_READY_A",
+        "address": 775102,
+        "size": 17,
+        "expected_crc32": "37556a2f",
+        "output_crc32": "7afd4872",
+        "output_hex": "4400fcb13400f8ab34f800ab360000ab36"
+      },
+      {
+        "symbol": "OBJ_READY_D",
+        "address": 775119,
+        "size": 17,
+        "expected_crc32": "5d3758bf",
+        "output_crc32": "b65e2d72",
+        "output_hex": "44f0fcba3400f8ab34f800ab360000ab36"
+      },
+      {
+        "symbol": "OBJ_READY_Y",
+        "address": 775136,
+        "size": 17,
+        "expected_crc32": "fc62b8cc",
+        "output_crc32": "b48c0a44",
+        "output_hex": "44f8f8ab3400f8ab34f800ab360000ab36"
+      },
+      {
+        "symbol": "OBJ_TARGET",
+        "address": 775402,
+        "size": 49,
+        "expected_crc32": "bf59e8b3",
+        "output_crc32": "7b9f52b9",
+        "output_hex": "4cecfcb030f4fcb230fcfcad3004fcb3300cfcb130f800ab3000f8ab300000ab3008f8ab300800ab3010f8ab301000ab30"
+      },
+      {
+        "symbol": "OBJ_ENEMYGONE",
+        "address": 774479,
+        "size": 129,
+        "expected_crc32": "2c024f76",
+        "output_crc32": "45f16333",
+        "output_hex": "60ccfcb132d4fcb532dcfcb532e4fcb132ecfcb432f4fcb23204fcbd320cfcac3214fcb2321cfcb53224fcb0322cfcbb32e800ab32e8f8ab32f000ab32f0f8ab320000ab3200f8ab320800ab3208f8ab3218f8ab321800ab322000ab3220f8ab322800ab3228f8ab323000ab3230f8ab323800ab3238f8ab3248f8ab324800ab32"
+      },
+      {
+        "symbol": "OBJ_CLEARTIME",
+        "address": 776213,
+        "size": 73,
+        "expected_crc32": "3e183d71",
+        "output_crc32": "802d6c2a",
+        "output_hex": "521404ba341c04b1342404b4342c04b7343404b9341008ab341800ab341808ab342000ab342008ab343000ab343008ab343800ab343808ab344000ab344008ab344800ab344808ab34"
+      },
+      {
+        "symbol": "OBJ_TOTALTIME",
+        "address": 776286,
+        "size": 37,
+        "expected_crc32": "44f2f41c",
+        "output_crc32": "f07f2494",
+        "output_hex": "491400ba321c00b6322400ba322c00ac323400b3323000ab323800ab324000ab324800ab32"
+      }
+    ],
+    "es": [
+      {
+        "symbol": "OBJ_READY_R",
+        "address": 775068,
+        "size": 17,
+        "expected_crc32": "0b48d7ee",
+        "output_crc32": "22542a3f",
+        "output_hex": "441cfcb53400f8ab34f800ab360000ab36"
+      },
+      {
+        "symbol": "OBJ_READY_E",
+        "address": 775085,
+        "size": 17,
+        "expected_crc32": "b3b618d4",
+        "output_crc32": "597cf5d7",
+        "output_hex": "440cfcb43400f8ab34f800ab360000ab36"
+      },
+      {
+        "symbol": "OBJ_READY_A",
+        "address": 775102,
+        "size": 17,
+        "expected_crc32": "37556a2f",
+        "output_crc32": "117cfeba",
+        "output_hex": "44fcfcba3400f8ab34f800ab360000ab36"
+      },
+      {
+        "symbol": "OBJ_READY_D",
+        "address": 775119,
+        "size": 17,
+        "expected_crc32": "5d3758bf",
+        "output_crc32": "6a542152",
+        "output_hex": "44ecfcbb3400f8ab34f800ab360000ab36"
+      },
+      {
+        "symbol": "OBJ_READY_Y",
+        "address": 775136,
+        "size": 17,
+        "expected_crc32": "fc62b8cc",
+        "output_crc32": "e72d416a",
+        "output_hex": "44dcfcb83400f8ab34f800ab360000ab36"
+      },
+      {
+        "symbol": "OBJ_TARGET",
+        "address": 775402,
+        "size": 49,
+        "expected_crc32": "bf59e8b3",
+        "output_crc32": "653ec5ef",
+        "output_hex": "4ce8fcad30f0fcb530f8fcac3000fcb73008fcb03010fcb83000f8ab300000ab3008f8ab300800ab3010f8ab301000ab30"
+      },
+      {
+        "symbol": "OBJ_ENEMYGONE",
+        "address": 774479,
+        "size": 129,
+        "expected_crc32": "2c024f76",
+        "output_crc32": "75d2c1ee",
+        "output_hex": "60c4fcb232ccfcb732d4fcb232dcfcb632e4fcb432ecfcb332f4fcb83204fcbd320cfcb23214fcb7321cfcb03224fcb4322cfcb13234fcb832f000ab32f0f8ab320000ab3200f8ab320800ab3208f8ab3218f8ab321800ab322000ab3220f8ab322800ab3228f8ab323000ab3230f8ab323800ab3238f8ab3248f8ab324800ab32"
+      },
+      {
+        "symbol": "OBJ_CLEARTIME",
+        "address": 776213,
+        "size": 73,
+        "expected_crc32": "3e183d71",
+        "output_crc32": "a8ab62a1",
+        "output_hex": "521004bb341804b4342004b2342804b6343004b9343804b8341800ab341808ab342000ab342008ab343000ab343008ab343800ab343808ab344000ab344008ab344800ab344808ab34"
+      },
+      {
+        "symbol": "OBJ_TOTALTIME",
+        "address": 776286,
+        "size": 37,
+        "expected_crc32": "44f2f41c",
+        "output_crc32": "8ca83b81",
+        "output_hex": "491400bb321c00b8322400bb322c00ac323400b5323000ab323800ab324000ab324800ab32"
+      }
+    ]
+  },
+  "patches": {
+    "ja": [
+      {
+        "asset": "B0_A",
+        "label": "B0_CCR",
+        "address": 1635117,
+        "original_crc": 3689726312,
+        "size": 16384,
+        "decoded_size": 16384,
+        "output_size": 16384,
+        "output_crc": 2312021319,
+        "delta_runs": 171,
+        "delta_bytes": 4778
+      },
+      {
+        "asset": "B12_A",
+        "label": "B12_CCR",
+        "address": 1636469,
+        "original_crc": 2255084973,
+        "size": 4096,
+        "decoded_size": 4096,
+        "output_size": 4096,
+        "output_crc": 2392214094,
+        "delta_runs": 139,
+        "delta_bytes": 1483
+      },
+      {
+        "asset": "B1_A",
+        "label": "B1_CCR",
+        "address": 1568096,
+        "original_crc": 2050468514,
+        "size": 8224,
+        "decoded_size": 8224,
+        "output_size": 8224,
+        "output_crc": 1199854225,
+        "delta_runs": 44,
+        "delta_bytes": 851
+      },
+      {
+        "asset": "B7_A",
+        "label": "B7_CCR",
+        "address": 1673840,
+        "original_crc": 1825908970,
+        "size": 8224,
+        "decoded_size": 8224,
+        "output_size": 8224,
+        "output_crc": 3763649928,
+        "delta_runs": 24,
+        "delta_bytes": 886
+      },
+      {
+        "asset": "B9_A",
+        "label": "B9_CCR",
+        "address": 1674892,
+        "original_crc": 1155421349,
+        "size": 4096,
+        "decoded_size": 4096,
+        "output_size": 4096,
+        "output_crc": 1820413372,
+        "delta_runs": 56,
+        "delta_bytes": 645
+      },
+      {
+        "asset": "E0_A",
+        "label": "E0_CCR",
+        "address": 1547104,
+        "original_crc": 960877124,
+        "size": 16384,
+        "decoded_size": 16384,
+        "output_size": 16384,
+        "output_crc": 217153671,
+        "delta_runs": 100,
+        "delta_bytes": 1870
+      },
+      {
+        "asset": "E1_A",
+        "label": "E1_CCR",
+        "address": 1627377,
+        "original_crc": 1020968926,
+        "size": 8192,
+        "decoded_size": 8192,
+        "output_size": 8192,
+        "output_crc": 1899336270,
+        "delta_runs": 64,
+        "delta_bytes": 1069
+      },
+      {
+        "asset": "E3_A",
+        "label": "E3_CCR",
+        "address": 1565120,
+        "original_crc": 3010845468,
+        "size": 16384,
+        "decoded_size": 16384,
+        "output_size": 16384,
+        "output_crc": 2196202077,
+        "delta_runs": 36,
+        "delta_bytes": 1559
+      },
+      {
+        "asset": "E4_A",
+        "label": "E4_CCR",
+        "address": 1609788,
+        "original_crc": 3100359751,
+        "size": 12288,
+        "decoded_size": 12288,
+        "output_size": 12288,
+        "output_crc": 2070245464,
+        "delta_runs": 82,
+        "delta_bytes": 895
+      },
+      {
+        "asset": "E9_A_96",
+        "label": "E9_CCR",
+        "address": 1505948,
+        "original_crc": 3946180420,
+        "size": 2048,
+        "decoded_size": 2048,
+        "output_size": 2048,
+        "output_crc": 3997005104,
+        "delta_runs": 1,
+        "delta_bytes": 320
+      },
+      {
+        "asset": "W0_A",
+        "label": "W0_CCR",
+        "address": 1497480,
+        "original_crc": 2969078641,
+        "size": 6144,
+        "decoded_size": 6144,
+        "output_size": 6144,
+        "output_crc": 3102800945,
+        "delta_runs": 11,
+        "delta_bytes": 934
+      },
+      {
+        "asset": "W1_A",
+        "label": "W1_CCR",
+        "address": 1499496,
+        "original_crc": 1729784152,
+        "size": 6144,
+        "decoded_size": 6144,
+        "output_size": 6144,
+        "output_crc": 765894130,
+        "delta_runs": 8,
+        "delta_bytes": 707
+      }
+    ],
+    "de": [
+      {
+        "asset": "B0_A",
+        "label": "B0_CCR",
+        "address": 1635117,
+        "original_crc": 3689726312,
+        "size": 16384,
+        "decoded_size": 16384,
+        "output_size": 16384,
+        "output_crc": 1880144022,
+        "delta_runs": 183,
+        "delta_bytes": 4812
+      },
+      {
+        "asset": "B12_A",
+        "label": "B12_CCR",
+        "address": 1636469,
+        "original_crc": 2255084973,
+        "size": 4096,
+        "decoded_size": 4096,
+        "output_size": 4096,
+        "output_crc": 3070628709,
+        "delta_runs": 152,
+        "delta_bytes": 1438
+      },
+      {
+        "asset": "B1_A",
+        "label": "B1_CCR",
+        "address": 1568096,
+        "original_crc": 2050468514,
+        "size": 8224,
+        "decoded_size": 8224,
+        "output_size": 8224,
+        "output_crc": 4166840345,
+        "delta_runs": 50,
+        "delta_bytes": 736
+      },
+      {
+        "asset": "B7_A",
+        "label": "B7_CCR",
+        "address": 1673840,
+        "original_crc": 1825908970,
+        "size": 8224,
+        "decoded_size": 8224,
+        "output_size": 8224,
+        "output_crc": 1980183431,
+        "delta_runs": 25,
+        "delta_bytes": 867
+      },
+      {
+        "asset": "B9_A",
+        "label": "B9_CCR",
+        "address": 1674892,
+        "original_crc": 1155421349,
+        "size": 4096,
+        "decoded_size": 4096,
+        "output_size": 4096,
+        "output_crc": 2184921993,
+        "delta_runs": 63,
+        "delta_bytes": 568
+      },
+      {
+        "asset": "E0_A",
+        "label": "E0_CCR",
+        "address": 1547104,
+        "original_crc": 960877124,
+        "size": 16384,
+        "decoded_size": 16384,
+        "output_size": 16384,
+        "output_crc": 3756455682,
+        "delta_runs": 116,
+        "delta_bytes": 1789
+      },
+      {
+        "asset": "E1_A",
+        "label": "E1_CCR",
+        "address": 1627377,
+        "original_crc": 1020968926,
+        "size": 8192,
+        "decoded_size": 8192,
+        "output_size": 8192,
+        "output_crc": 681642417,
+        "delta_runs": 64,
+        "delta_bytes": 1049
+      },
+      {
+        "asset": "E3_A",
+        "label": "E3_CCR",
+        "address": 1565120,
+        "original_crc": 3010845468,
+        "size": 16384,
+        "decoded_size": 16384,
+        "output_size": 16384,
+        "output_crc": 4200746206,
+        "delta_runs": 40,
+        "delta_bytes": 1519
+      },
+      {
+        "asset": "E4_A",
+        "label": "E4_CCR",
+        "address": 1609788,
+        "original_crc": 3100359751,
+        "size": 12288,
+        "decoded_size": 12288,
+        "output_size": 12288,
+        "output_crc": 4127556125,
+        "delta_runs": 90,
+        "delta_bytes": 921
+      },
+      {
+        "asset": "E9_A_96",
+        "label": "E9_CCR",
+        "address": 1505948,
+        "original_crc": 3946180420,
+        "size": 2048,
+        "decoded_size": 2048,
+        "output_size": 2048,
+        "output_crc": 1303589824,
+        "delta_runs": 5,
+        "delta_bytes": 302
+      },
+      {
+        "asset": "W0_A",
+        "label": "W0_CCR",
+        "address": 1497480,
+        "original_crc": 2969078641,
+        "size": 6144,
+        "decoded_size": 6144,
+        "output_size": 6144,
+        "output_crc": 2190468542,
+        "delta_runs": 10,
+        "delta_bytes": 806
+      },
+      {
+        "asset": "W1_A",
+        "label": "W1_CCR",
+        "address": 1499496,
+        "original_crc": 1729784152,
+        "size": 6144,
+        "decoded_size": 6144,
+        "output_size": 6144,
+        "output_crc": 1577816958,
+        "delta_runs": 5,
+        "delta_bytes": 720
+      }
+    ],
+    "fr": [
+      {
+        "asset": "B0_A",
+        "label": "B0_CCR",
+        "address": 1635117,
+        "original_crc": 3689726312,
+        "size": 16384,
+        "decoded_size": 16384,
+        "output_size": 16384,
+        "output_crc": 2876678466,
+        "delta_runs": 184,
+        "delta_bytes": 4838
+      },
+      {
+        "asset": "B12_A",
+        "label": "B12_CCR",
+        "address": 1636469,
+        "original_crc": 2255084973,
+        "size": 4096,
+        "decoded_size": 4096,
+        "output_size": 4096,
+        "output_crc": 632263190,
+        "delta_runs": 156,
+        "delta_bytes": 1398
+      },
+      {
+        "asset": "B1_A",
+        "label": "B1_CCR",
+        "address": 1568096,
+        "original_crc": 2050468514,
+        "size": 8224,
+        "decoded_size": 8224,
+        "output_size": 8224,
+        "output_crc": 2147062371,
+        "delta_runs": 50,
+        "delta_bytes": 744
+      },
+      {
+        "asset": "B7_A",
+        "label": "B7_CCR",
+        "address": 1673840,
+        "original_crc": 1825908970,
+        "size": 8224,
+        "decoded_size": 8224,
+        "output_size": 8224,
+        "output_crc": 125522044,
+        "delta_runs": 25,
+        "delta_bytes": 885
+      },
+      {
+        "asset": "B9_A",
+        "label": "B9_CCR",
+        "address": 1674892,
+        "original_crc": 1155421349,
+        "size": 4096,
+        "decoded_size": 4096,
+        "output_size": 4096,
+        "output_crc": 1412358308,
+        "delta_runs": 61,
+        "delta_bytes": 578
+      },
+      {
+        "asset": "E0_A",
+        "label": "E0_CCR",
+        "address": 1547104,
+        "original_crc": 960877124,
+        "size": 16384,
+        "decoded_size": 16384,
+        "output_size": 16384,
+        "output_crc": 1301551313,
+        "delta_runs": 109,
+        "delta_bytes": 1823
+      },
+      {
+        "asset": "E1_A",
+        "label": "E1_CCR",
+        "address": 1627377,
+        "original_crc": 1020968926,
+        "size": 8192,
+        "decoded_size": 8192,
+        "output_size": 8192,
+        "output_crc": 3696381977,
+        "delta_runs": 64,
+        "delta_bytes": 1039
+      },
+      {
+        "asset": "E3_A",
+        "label": "E3_CCR",
+        "address": 1565120,
+        "original_crc": 3010845468,
+        "size": 16384,
+        "decoded_size": 16384,
+        "output_size": 16384,
+        "output_crc": 3051627100,
+        "delta_runs": 32,
+        "delta_bytes": 1575
+      },
+      {
+        "asset": "E4_A",
+        "label": "E4_CCR",
+        "address": 1609788,
+        "original_crc": 3100359751,
+        "size": 12288,
+        "decoded_size": 12288,
+        "output_size": 12288,
+        "output_crc": 2964664141,
+        "delta_runs": 91,
+        "delta_bytes": 921
+      },
+      {
+        "asset": "E9_A_96",
+        "label": "E9_CCR",
+        "address": 1505948,
+        "original_crc": 3946180420,
+        "size": 2048,
+        "decoded_size": 2048,
+        "output_size": 2048,
+        "output_crc": 3630922052,
+        "delta_runs": 10,
+        "delta_bytes": 279
+      },
+      {
+        "asset": "W0_A",
+        "label": "W0_CCR",
+        "address": 1497480,
+        "original_crc": 2969078641,
+        "size": 6144,
+        "decoded_size": 6144,
+        "output_size": 6144,
+        "output_crc": 350213281,
+        "delta_runs": 11,
+        "delta_bytes": 934
+      },
+      {
+        "asset": "W1_A",
+        "label": "W1_CCR",
+        "address": 1499496,
+        "original_crc": 1729784152,
+        "size": 6144,
+        "decoded_size": 6144,
+        "output_size": 6144,
+        "output_crc": 3720119636,
+        "delta_runs": 2,
+        "delta_bytes": 735
+      }
+    ],
+    "es": [
+      {
+        "asset": "B0_A",
+        "label": "B0_CCR",
+        "address": 1635117,
+        "original_crc": 3689726312,
+        "size": 16384,
+        "decoded_size": 16384,
+        "output_size": 16384,
+        "output_crc": 2056658726,
+        "delta_runs": 182,
+        "delta_bytes": 4795
+      },
+      {
+        "asset": "B12_A",
+        "label": "B12_CCR",
+        "address": 1636469,
+        "original_crc": 2255084973,
+        "size": 4096,
+        "decoded_size": 4096,
+        "output_size": 4096,
+        "output_crc": 165283602,
+        "delta_runs": 154,
+        "delta_bytes": 1410
+      },
+      {
+        "asset": "B1_A",
+        "label": "B1_CCR",
+        "address": 1568096,
+        "original_crc": 2050468514,
+        "size": 8224,
+        "decoded_size": 8224,
+        "output_size": 8224,
+        "output_crc": 798098190,
+        "delta_runs": 50,
+        "delta_bytes": 744
+      },
+      {
+        "asset": "B7_A",
+        "label": "B7_CCR",
+        "address": 1673840,
+        "original_crc": 1825908970,
+        "size": 8224,
+        "decoded_size": 8224,
+        "output_size": 8224,
+        "output_crc": 422966321,
+        "delta_runs": 26,
+        "delta_bytes": 876
+      },
+      {
+        "asset": "B9_A",
+        "label": "B9_CCR",
+        "address": 1674892,
+        "original_crc": 1155421349,
+        "size": 4096,
+        "decoded_size": 4096,
+        "output_size": 4096,
+        "output_crc": 1574350927,
+        "delta_runs": 69,
+        "delta_bytes": 594
+      },
+      {
+        "asset": "E0_A",
+        "label": "E0_CCR",
+        "address": 1547104,
+        "original_crc": 960877124,
+        "size": 16384,
+        "decoded_size": 16384,
+        "output_size": 16384,
+        "output_crc": 1137132184,
+        "delta_runs": 114,
+        "delta_bytes": 1805
+      },
+      {
+        "asset": "E1_A",
+        "label": "E1_CCR",
+        "address": 1627377,
+        "original_crc": 1020968926,
+        "size": 8192,
+        "decoded_size": 8192,
+        "output_size": 8192,
+        "output_crc": 3713325644,
+        "delta_runs": 64,
+        "delta_bytes": 1035
+      },
+      {
+        "asset": "E3_A",
+        "label": "E3_CCR",
+        "address": 1565120,
+        "original_crc": 3010845468,
+        "size": 16384,
+        "decoded_size": 16384,
+        "output_size": 16384,
+        "output_crc": 1148876510,
+        "delta_runs": 42,
+        "delta_bytes": 1491
+      },
+      {
+        "asset": "E4_A",
+        "label": "E4_CCR",
+        "address": 1609788,
+        "original_crc": 3100359751,
+        "size": 12288,
+        "decoded_size": 12288,
+        "output_size": 12288,
+        "output_crc": 818900835,
+        "delta_runs": 90,
+        "delta_bytes": 939
+      },
+      {
+        "asset": "E9_A_96",
+        "label": "E9_CCR",
+        "address": 1505948,
+        "original_crc": 3946180420,
+        "size": 2048,
+        "decoded_size": 2048,
+        "output_size": 2048,
+        "output_crc": 4191716668,
+        "delta_runs": 6,
+        "delta_bytes": 297
+      },
+      {
+        "asset": "W0_A",
+        "label": "W0_CCR",
+        "address": 1497480,
+        "original_crc": 2969078641,
+        "size": 6144,
+        "decoded_size": 6144,
+        "output_size": 6144,
+        "output_crc": 764512937,
+        "delta_runs": 11,
+        "delta_bytes": 934
+      },
+      {
+        "asset": "W1_A",
+        "label": "W1_CCR",
+        "address": 1499496,
+        "original_crc": 1729784152,
+        "size": 6144,
+        "decoded_size": 6144,
+        "output_size": 6144,
+        "output_crc": 4189375683,
+        "delta_runs": 5,
+        "delta_bytes": 721
+      }
+    ]
+  }
+}

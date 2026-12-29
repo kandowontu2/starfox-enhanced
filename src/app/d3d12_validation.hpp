@@ -2,8 +2,15 @@
 // Explicit player diagnostics only: retain lossless critical messages through
 // real SDK shutdown and SDL renderer destruction. No normal-frame readback,
 // submission, wait, queue clearing or enlarged message storage.
+// Windows SDK DEFINE_GUID expands to "const GUID far". The Leia host
+// removes the legacy macro so scene code can use far as an identifier.
+#pragma push_macro("far")
+#ifndef far
+#define far
+#endif
 #include <d3d12.h>
 #include <d3d12sdklayers.h>
+#pragma pop_macro("far")
 #include <wrl/client.h>
 #include <algorithm>
 #include <cstdlib>

@@ -30,6 +30,16 @@ enum class TilePriorityPass {
     high,
 };
 
+// BG3 offset words share VRAM with the bitmap. Override scenery fetches
+// without changing the bitmap's ordinary tile reads.
+void draw_mode2_scenery(const simulation::SnesPpuState&,Framebuffer&,unsigned layer,
+    TilePriorityPass,int origin,bool extend,std::span<const std::uint16_t> vertical_offsets) noexcept;
+// Horizontal overrides contain effective pixel offsets, including the low
+// bits introduced while interpolating the source's eight-pixel increments.
+void draw_mode2_scenery(const simulation::SnesPpuState&,Framebuffer&,unsigned layer,
+    TilePriorityPass,int origin,bool extend,std::span<const std::uint16_t> vertical_offsets,
+    std::span<const std::uint16_t> horizontal_offsets) noexcept;
+
 // Authored non-repeating artwork embedded in an otherwise repeating tilemap.
 // Only matching indexed pixels outside the native window are replaced.
 struct BackgroundUniqueRegion {

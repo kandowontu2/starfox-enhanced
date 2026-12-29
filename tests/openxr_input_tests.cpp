@@ -11,6 +11,8 @@
 #include <source_location>
 #include <vector>
 #include <chrono>
+#include <initializer_list>
+#include <utility>
 using namespace starfox::vr;
 namespace {
 void require(bool value,const std::source_location where=std::source_location::current()) {if(!value) throw std::runtime_error("VR input assertion failed at line "+std::to_string(where.line()));}
@@ -211,7 +213,10 @@ void original_menu_tests() {
         require(menu.labels()[0].find("EXPERIENCE")==0 && menu.labels()[3]=="OPTIONS" && menu.labels()[4]=="START GAME");
         menu.selection=1;click();require(!menu.unlocked_pace);menu.sample(press,true);require(!menu.unlocked_pace);
         menu.selection=2;click();require(!menu.msu_music && menu.labels()[2]=="MSU-1 MUSIC: NOT FOUND");
-        menu.msu_available=true;click();require(menu.msu_music);
+        menu.extended=true;menu.msu_available=true;click();
+        require(!menu.msu_music && menu.labels()[2]=="MSU-1 MUSIC: Only For SF1");
+        menu.extended=false;click();require(menu.msu_music);
+        menu.extended=true;click();require(menu.msu_music);menu.extended=false;
         menu.sample(press,true);require(menu.msu_music);
         click();require(!menu.msu_music);
         menu.selection=3;click();require(menu.page==Page::options && menu.selection==0);
@@ -247,13 +252,13 @@ void original_menu_tests() {
         menu.selection=7;require(menu.first_visible_row()==2);
         menu.selection=8;require(menu.first_visible_row()==3);
         VrControls down;down.steer.y=-1;
-        menu.sample({},true);menu.sample(down,true);require(menu.selection==9);
-        menu.sample(down,true);require(menu.selection==9);
+        menu.sample({},true);menu.sample(down,true);require(menu.selection==StartupMenu::audio_row);
+        menu.sample(down,true);require(menu.selection==StartupMenu::audio_row);
         VrControls up;up.steer.y=1;
         menu.sample({},true);menu.sample(up,true);require(menu.selection==8);
         for(unsigned language=0;language<6;++language) {
             menu.language=language;
-            for(const auto page:{Page::main,Page::options,Page::cheats,Page::three_d,Page::two_d,Page::exit_confirmation}) {
+            for(const auto page:{Page::main,Page::options,Page::cheats,Page::three_d,Page::two_d,Page::exit_confirmation,Page::audio}) {
                 menu.page=page;
                 require(menu.localized_labels().size()==menu.row_count());
                 for(const auto& label:menu.localized_labels()) require(!label.empty());
@@ -384,7 +389,7 @@ void original_menu_tests() {
         const auto before_invalid=from_disk.preferences();
         write_record(short_version6);require(!load_startup_preferences(from_disk,file));
         require(from_disk.preferences()==before_invalid);
-        std::array<uint8_t,23> oversized{};
+        std::array<uint8_t,std::tuple_size_v<decltype(preferences)>+1> oversized{};
         std::copy(preferences.begin(),preferences.end(),oversized.begin());
         write_record(oversized);require(!load_startup_preferences(from_disk,file));
         require(from_disk.preferences()==before_invalid);
@@ -404,8 +409,73 @@ void original_menu_tests() {
         require(restored.preferences()==preferences);
     }
 }
+template<class Menu>
+void audio_menu_tests(unsigned version,std::initializer_list<std::pair<unsigned,unsigned>> legacy) {
+    using Page=typename Menu::Page;
+    using starfox::audio::OutputMode;
+    using starfox::audio::OutputOptions;
+    Menu menu;VrControls press;press.fire=true;
+    const auto click=[&]{menu.sample({},true);menu.sample(press,true);};
+    menu.page=Page::options;menu.selection=Menu::audio_row;
+    require(menu.labels()[Menu::audio_row]=="AUDIO" && menu.labels().size()==menu.row_count());
+    require(menu.row_at_display(Menu::audio_row-1)==Menu::audio_row
+        && menu.row_at_display(Menu::audio_row)==Menu::audio_row-1);
+    click();require(menu.page==Page::audio && menu.selection==0 && menu.title()=="AUDIO");
+    require(menu.row_count()==7 && menu.labels().size()==7 && menu.labels().back()=="BACK");
+    click();require(menu.audio_output.mode==OutputMode::mono);
+    click();require(menu.audio_output.mode==OutputMode::surround);
+    click();require(menu.audio_output.mode==OutputMode::stereo);
+    menu.selection=1;click();require(menu.audio_output.master_volume==0);
+    menu.selection=2;click();require(menu.music_volume==0);
+    menu.selection=3;click();require(menu.sfx_volume==0);
+    menu.selection=4;click();require(menu.audio_output.stereo_width==125);
+    click();require(menu.audio_output.stereo_width==150);
+    click();require(menu.audio_output.stereo_width==0);
+    menu.selection=5;click();require(menu.audio_output.night_mode);
+    for(unsigned language=0;language<6;++language) {
+        menu.language=language;
+        const auto labels=menu.localized_labels();require(labels.size()==7);
+        for(const auto& label:labels)require(!label.empty());
+    }
+    menu.language=0;menu.selection=6;click();
+    require(menu.page==Page::options && menu.selection==Menu::audio_row);
+    if constexpr(requires(Menu value){value.back();}) {
+        menu.page=Page::audio;menu.back();
+        require(menu.page==Page::options && menu.selection==Menu::audio_row);
+    }
+    // Display/navigation order changes independently of stable action IDs.
+    menu.page=Page::options;menu.selection=Menu::audio_row-2;
+    VrControls down;down.steer.y=-1;
+    menu.sample({},true);menu.sample(down,true);require(menu.selection==Menu::audio_row);
+    menu.sample({},true);menu.sample(down,true);require(menu.selection==Menu::audio_row-1);
+    // The old Back ID still leaves Options rather than entering Audio.
+    menu.page=Page::options;menu.selection=Menu::audio_row-1;click();
+    require(menu.page==Page::main && menu.selection==3);
+    menu.audio_output={OutputMode::surround,60,125,true};menu.music_volume=40;menu.sfx_volume=70;
+    const auto saved=menu.preferences();require(saved[4]==version);
+    Menu restored;require(restored.restore_preferences(saved));
+    require(restored.audio_output==menu.audio_output && restored.music_volume==40 && restored.sfx_volume==70);
+    const auto first_audio=saved.size()-4;
+    for(unsigned field=0;field<4;++field) {
+        auto invalid=saved;invalid[first_audio+field]=255;
+        const auto revision=restored.revision;
+        require(!restored.restore_preferences(invalid) && restored.preferences()==saved && restored.revision==revision);
+    }
+    for(const auto [old_version,size]:legacy) {
+        auto old=saved;old[4]=uint8_t(old_version);
+        old[11]&=old_version==1?1:old_version<5?3:255;old[15]&=old_version<3?1:3;
+        restored.audio_output={OutputMode::mono,0,0,true};
+        require(restored.restore_preferences(std::span(old).first(size)));
+        require(restored.audio_output==OutputOptions{} && restored.music_volume==40 && restored.sfx_volume==70);
+    }
+    Menu unsafe;unsafe.audio_output={static_cast<OutputMode>(255),255,255,true};
+    require(restored.restore_preferences(unsafe.preferences()));
+    require(restored.audio_output==starfox::audio::sanitize_output_options(unsafe.audio_output));
+}
 int main() try {
     original_menu_tests();
+    audio_menu_tests<StartupMenu>(8,{{1,16},{2,16},{3,16},{4,20},{5,20},{6,21},{7,22}});
+    audio_menu_tests<FrameMenu>(10,{{1,16},{2,16},{3,16},{4,20},{5,20},{6,26},{7,27},{8,28},{9,29}});
     {
         FrameMenu menu;using Page=FrameMenu::Page;
         VrControls press;press.fire=true;
@@ -413,7 +483,10 @@ int main() try {
         require(menu.labels()[0].find("EXPERIENCE")==0 && menu.labels()[3]=="OPTIONS" && menu.labels()[4]=="START GAME");
         menu.selection=1;click();require(!menu.unlocked_pace);menu.sample(press,true);require(!menu.unlocked_pace);
         menu.selection=2;click();require(!menu.msu_music && menu.labels()[2]=="MSU-1 MUSIC: NOT FOUND");
-        menu.msu_available=true;click();require(menu.msu_music);
+        menu.extended=true;menu.msu_available=true;click();
+        require(!menu.msu_music && menu.labels()[2]=="MSU-1 MUSIC: Only For SF1");
+        menu.extended=false;click();require(menu.msu_music);
+        menu.extended=true;click();require(menu.msu_music);menu.extended=false;
         menu.sample(press,true);require(menu.msu_music);
         click();require(!menu.msu_music);
         menu.selection=3;click();require(menu.page==Page::options && menu.selection==0);
@@ -455,7 +528,7 @@ int main() try {
         menu.sample({},true);menu.sample(up,true);require(menu.selection==8);
         for(unsigned language=0;language<6;++language) {
             menu.language=language;
-            for(const auto page:{Page::main,Page::options,Page::cheats,Page::three_d,Page::two_d,Page::presentation,Page::exit_confirmation,Page::reset_confirmation}) {
+            for(const auto page:{Page::main,Page::options,Page::cheats,Page::three_d,Page::two_d,Page::presentation,Page::exit_confirmation,Page::reset_confirmation,Page::audio}) {
                 menu.page=page;
                 require(menu.localized_labels().size()==menu.row_count());
                 for(const auto& label:menu.localized_labels()) require(!label.empty());
@@ -548,7 +621,7 @@ int main() try {
         require(migrated.restore_preferences(std::span(version6).first(26)) && migrated.presentation.cockpit
             && !migrated.presentation.follow_ship_rotation);
         require(!migrated.restore_preferences(version6)); // Version and size must agree.
-        require(presentation_menu.preferences()[4]==9 && presentation_menu.preferences().size()==29);
+        require(presentation_menu.preferences()[4]==10 && presentation_menu.preferences().size()==33);
         // REFRESH RATE: 90 Hz default, 120 Hz, then the system setting; saved in v9.
         require(presentation_menu.labels()[8]=="REFRESH RATE: 90 HZ" && presentation_menu.refresh_target()==90.F);
         presentation_menu.selection=8;presentation_menu.sample({},true);presentation_menu.sample(press,true);
@@ -619,7 +692,7 @@ int main() try {
                 && !migrated7.unlocked_pace && migrated7.presentation.cockpit
                 && migrated7.presentation.follow_ship_rotation && migrated7.presentation.origin_x==10
                 && migrated7.presentation.origin_y==-20 && migrated7.presentation.origin_z==30);
-            require(migrated7.preferences()[4]==9 && migrated7.preferences()[27]==60 && migrated7.preferences()[28]==0);
+            require(migrated7.preferences()[4]==10 && migrated7.preferences()[27]==60 && migrated7.preferences()[28]==0);
             require(!migrated7.restore_preferences(v7)); // v7 header with a v9-sized record.
             auto bad=old.preferences();bad[27]=101;require(!migrated7.restore_preferences(bad));
         }

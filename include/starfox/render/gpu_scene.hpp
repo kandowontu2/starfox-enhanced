@@ -59,6 +59,9 @@ struct GpuModelDraw {
     // GPU FAST: when fused onto the running scene, raster only the model's
     // screen box, in place. Set by the app; never inferred.
     bool bounded_raster{};
+    // The visible pixels come from a separate corrected span draw. Keep
+    // this mesh in the ray scene without painting its affine texture.
+    bool ray_only{};
 };
 struct GpuRasterDraw {
     RasterCommands* commands{};
@@ -68,6 +71,7 @@ struct GpuRasterDraw {
     // Caller prepared CPU row bins before parallel readers; keep the source
     // commands, texels, rows and indices immutable until encoding completes.
     bool prepared_row_bins{};
+    bool emissive{}; // Preserve ink; clear receivers and mark authored beam ownership.
 };
 struct GpuGridDraw {
     timing::RenderTransform camera{};
@@ -177,11 +181,14 @@ public:
     void append_indexed_layer(RasterCommands& pending,RasterCommands source,
         const LayerCompositeSettings&,std::uint32_t source_scale,std::uint32_t destination_scale);
     void finish(RasterCommands& pending);
+    // Caller isolates beam commands with ordinary finish()/flush boundaries.
+    void flush_emissive(RasterCommands& pending);
     [[nodiscard]] std::span<const GpuSceneDraw> draws() const noexcept {return draws_;}
     // Full ordered fallback, including models not supported by GPU packing.
     void replay(Framebuffer&,SurfaceBuffer*) const;
 private:
     void flush(RasterCommands& pending);
+    void flush(RasterCommands& pending,bool emissive);
     std::uint32_t width_{},height_{};
     std::deque<RasterCommands> raster_;
     std::vector<GpuSceneDraw> draws_;
@@ -245,7 +252,8 @@ public:
     [[nodiscard]] void* msaa_output() const noexcept;
     // Resolve retained indexed coverage with the final presentation palette.
     // Requires an owned resident submission; leaves geometry/ray outputs intact.
-    bool resolve_msaa_palette(std::span<const Rgba8> palette);
+    bool resolve_msaa_palette(std::span<const Rgba8> palette,
+        std::span<const std::uint32_t> colour_math={},unsigned scale=1);
     [[nodiscard]] GpuRasterOutput resident_output() const noexcept;
     // Triangle float4s, concatenated in draw order, borrowed through the next
     // batch/release. Submission ownership/fence rules match the colour output.
@@ -259,7 +267,8 @@ public:
     [[nodiscard]] GpuModelUploadInfo model_upload_info() const noexcept;
     // Compatibility composition only. Downloads the completed scene without
     // running model transforms/rasterization again on the CPU.
-    bool readback(Framebuffer&,SurfaceBuffer*);
+    // Overlay mode retains the cartridge underlay outside model coverage.
+    bool readback(Framebuffer&,SurfaceBuffer*,bool overlay=false);
     void release_device()noexcept;
     const std::string& status()const noexcept;
     // GPU FAST scene options, set by the app; never inferred. Grid, dust and

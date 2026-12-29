@@ -46,6 +46,28 @@ public:
         MapDatabase database,
         ObjectPool& objects,
         const assets::SymbolMap* symbols = nullptr);
+    MapVm(
+        const assets::RomImage& rom,
+        MapDatabase database,
+        ObjectPool& objects,
+        const assets::SymbolMap* symbols,
+        bool execution_diagnostics);
+    MapVm(const assets::RomImage& rom, MapDatabase database, ObjectPool& objects,
+        const assets::SymbolMap* symbols, bool execution_diagnostics, ExecutionPolicy policy);
+    [[nodiscard]] ExecutionPolicy execution_policy() const noexcept { return cpu_.execution_policy(); }
+
+    void set_execution_diagnostics(bool enabled) noexcept {
+        cpu_.set_execution_diagnostics(enabled);
+    }
+    void reset_execution_coverage() noexcept {
+        cpu_.reset_execution_coverage();
+    }
+    [[nodiscard]] Wdc65816ExecutionCoverage execution_coverage() const noexcept {
+        return cpu_.execution_coverage();
+    }
+    [[nodiscard]] SuperFxExecutionCoverage superfx_execution_coverage() const noexcept {
+        return cpu_.superfx_execution_coverage();
+    }
 
     void start(std::uint32_t address, ObjectHandle player);
     [[nodiscard]] std::vector<std::uint8_t> save_state() const;

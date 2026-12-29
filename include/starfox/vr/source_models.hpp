@@ -10,6 +10,7 @@
 #include "starfox/render/texture_overrides.hpp"
 #include <functional>
 #include <unordered_map>
+#include <unordered_set>
 #include <memory>
 #include <optional>
 
@@ -162,6 +163,7 @@ private:
     SourceModelPackets assemble_poses(const GameSceneSnapshot&,std::span<const render::RenderPose>,std::span<const render::RenderPose>,bool,float,double,bool cpu_pilot_rig=false);
     SceneInterpolationRules interpolation_;
     const assets::RomImage* rom_{};
+    std::unordered_set<std::uint16_t> unlit_shapes_;
     uint32_t scaled_font_{},scaled_messages_{},star_colours_{};
     uint16_t intro_laser_shape_{};
     uint16_t pilot_shape_{}; // MY_DEMOS, drawn for the player in the cockpit rig

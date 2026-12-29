@@ -1,6 +1,7 @@
 #include "starfox/render/calibrated_game_scene_fx.hpp"
 #include "starfox/render/camera_response.hpp"
 #include "starfox/render/calibrated_ground_receiver.hpp"
+#include "starfox/render/emissive_shapes.hpp"
 #include <iostream>
 #include <limits>
 #include <stdexcept>
@@ -108,6 +109,32 @@ int main() try {
     require(inputs.origin==std::array<double,3>{100.25,200.75,301.25},"Source camera interpolation lost fractional coordinates");
     require(inputs.emitters[0].position==std::array<double,3>{199.25,297.75,696.25},"Model/event fractional centres differ");
     require(inputs.emitters[0].player && inputs.emitters[2].weapon && inputs.emitters[2].id==((3ULL<<16)|10),"Source roles or generation identity changed");
+    {
+        const auto symbols=assets::SymbolMap::parse("BEAM_0 $008000\nBOSS_8_0 $008700\nDRAGON_HEAD $008800\n");
+        const auto beams=render::light_beam_shapes(symbols),unlit=render::unlit_model_shapes(symbols);
+        auto classified=std::make_shared<vr::GameSceneSnapshot>(*now);
+        classified->objects[0].object.shape=0x8000; // Player identity still wins over a beam-shaped overlay.
+        classified->objects[1].object.shape=0x8800;classified->objects[2].object.shape=0x8700;
+        classified->objects[3].object.shape=0x8000;
+        auto sample=frame;sample.current=classified;sample.draws[2].packet.preserve_native_colour=false;
+        for(auto& draw:sample.draws)for(const auto& item:classified->objects)
+            if(draw.source_key==item.handle && draw.layer==render::CalibratedGameLayer::model)
+                draw.ray_caster=!unlit.contains(item.object.shape);
+        const auto roles=render::calibrated_scene_fx_inputs(sample,rules,
+            [&](unsigned shape){return beams.contains(std::uint16_t(shape));},[](unsigned){return 1.;});
+        const auto role=[&](unsigned handle)->const render::SceneFxEmitter& {
+            const auto found=std::find_if(roles.emitters.begin(),roles.emitters.end(),
+                [&](const auto& emitter){return (emitter.id&0xffffU)==handle;});
+            require(found!=roles.emitters.end(),"Expected source role was lost");return *found;
+        };
+        require(role(7).player && !role(7).weapon && !role(8).weapon && !role(9).weapon && role(10).weapon,
+            "A player, dragon solid or unlit legacy core acquired a weapon light");
+        const auto packets=sample.packets();
+        require(packets[1].ray_caster && packets[1].effect_layer==2
+            && !packets[2].ray_caster && !packets[2].effect_layer && !packets[2].reflective_material
+            && !packets[3].ray_caster && !packets[3].effect_layer && !packets[3].reflective_material,
+            "Unlit beam/core became a calibrated caster, styled receiver or reflective model");
+    }
     constexpr float unit=32767.F/(32768.F*256);
     require(inputs.source_to_rig==vr::Matrix4{unit,0,0,0,0,-unit,0,0,0,0,-unit,0,0,0,0,1},"Source Q15 view/units/sign mapping changed");
     frame.draws.push_back(frame.draws[2]);frame.draws.back().packet.preserve_native_colour=false;

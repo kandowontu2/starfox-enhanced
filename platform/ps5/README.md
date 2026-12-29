@@ -18,6 +18,18 @@ audio, MSU-1 music and saves.
    `ASSET_BUILDER.md`). Copy it into the title folder, beside `eboot.bin`.
 3. Optional music: copy `Starfox-MSU1.PAK` into the title folder too.
 
+Star Fox 2 uses a separate optional companion. On a PC, build it from your own
+supported Star Fox 2 cartridge dump:
+
+```text
+starfox_asset_builder --starfox2 "Star Fox 2.sfc" Starfox2-Assets.BIN
+```
+
+Copy `Starfox2-Assets.BIN` into the title folder beside `eboot.bin`, then launch
+the game and select Star Fox 2 from EXPERIENCE. There is no console file picker;
+build the companion on the PC. Original and EX continue to require
+`Starfox-Assets.BIN`.
+
 The game looks for both files in the title folder and in
 `/data/StarFoxEnhanced/`, case-insensitively.
 

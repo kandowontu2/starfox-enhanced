@@ -1,0 +1,21 @@
+{
+  "source_repository": "https://github.com/Sunlitspace542/ultrastarfox2",
+  "source_commit": "02499a4710ce009f27b180dc7da52c2e09556196",
+  "source_size": 2097152,
+  "source_crc32": "0d039bc0",
+  "source_sha256": "39f96c09e665a480db37d84b450e1ac710ca1a2cd2ef6289aaef1a903535e7ba",
+  "resources": {
+    "assets/patches/starfox2-retail-to-source.bps": {
+      "size": 201007,
+      "sha256": "3af26563a7f023443ba4293855359a95dcc7a26bf16eca6c90a147c84f05d9dd"
+    },
+    "assets/patches/starfox2-japan-to-usa.bps": {
+      "size": 77601,
+      "sha256": "ba0ba1c11797c929ef2f477ad166c1cf0efc365268566cf655b94aaff5177a9c"
+    },
+    "assets/symbols/starfox2.txt": {
+      "size": 612454,
+      "sha256": "40bc498588255cd3af95c39d129f12144f33b3c28ec6209a75f08031f9ad1988"
+    }
+  }
+}

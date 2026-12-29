@@ -39,7 +39,9 @@ void main(uint3 id:SV_DispatchThreadID,uint3 local:SV_GroupThreadID) {
     if(local.x==0) {
         projectedVisible=0;
         Sf64 depth=cameraAt(2);
-        if(sf_valid(depth) && (depth.hi>>31)==0 && !sf_less(depth,number(128)) && (view_hi.z>>31)==0 && !sf_zero(viewAt(2))) {
+        // The host enforces the legacy near limit for ordinary sprites;
+        // proven world sprites retain their real positive camera depth.
+        if(sf_valid(depth) && (depth.hi>>31)==0 && !sf_zero(depth) && (view_hi.z>>31)==0 && !sf_zero(viewAt(2))) {
             Sf64 focal=cameraAt(3);
             int dimension=clamp(truncateExact(sf_div(sf_mul(viewAt(2),focal),depth)),0,240);
             if(dimension>0) {

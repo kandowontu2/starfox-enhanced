@@ -232,6 +232,7 @@ bool VulkanDrawPackets::record_range(VkCommandBuffer commands,VkExtent2D extent,
         auto draw_camera=camera;
         // Style effects stay off; the renderer-wide word (MODERN filtering) stays.
         if(geometry.source.preserve_native_colour || (state_->keyed && is_source_shadow_pass(item.key))) draw_camera.effects={0,0,0,camera.effects[3]};
+        draw_camera.effects[3]=source_receiver_effects(draw_camera.effects[3],geometry.source.unlit);
         const auto vertices=geometry.source.geometry.vertex_view();
         const bool photograph=!vertices.empty() && (vertices.front().texture[3]&backdrop_texture_flag)==backdrop_texture_flag;
         const auto& pipelines=*state_->pipelines;

@@ -8,12 +8,15 @@
 #include "starfox/render/gpu_projection.hpp"
 #include "starfox/render/gpu_ray_geometry.hpp"
 #include "starfox/render/dust_renderer.hpp"
+#include "starfox/render/row_workers.hpp"
 #include "starfox/render/stereo_output.hpp"
 #include <cstring>
 #include <stdexcept>
 #include <cstdlib>
 #include <chrono>
 #include <iostream>
+#include <sstream>
+#include <cstdio>
 #include <algorithm>
 #include <iterator>
 #include <utility>
@@ -42,6 +45,60 @@ namespace starfox::render {
 namespace {
 #include "gpu_scene_timestamps.inc"
 #include "gpu_scene_draw_timestamps.inc"
+struct SceneReadbackCost {
+    std::uint32_t width{},height{},bytes{};
+    bool overlay{},normals{},allocated{},complete{},parallel{};
+    std::uint64_t rows_us{},bounds_us{};
+    std::array<std::uint64_t,7> us{};
+};
+struct SceneReadbackCostTrace {
+    static constexpr std::size_t budget=4096;
+    std::vector<SceneReadbackCost> records;
+    std::size_t dropped{};
+    SceneReadbackCostTrace(){records.reserve(budget);}
+    void add(const SceneReadbackCost& value) {
+        if(records.size()<budget)records.push_back(value);else ++dropped;
+    }
+    ~SceneReadbackCostTrace() {
+        // As with model host timing, redirected stderr must not become the
+        // following frame's workload. This collector exists only in finite tests.
+        try {
+            std::ostringstream output;
+            unsigned sequence=0;
+            for(const auto& value:records) {
+                output<<"scene-readback-us sequence="<<++sequence<<" width="<<value.width<<" height="<<value.height
+                    <<" overlay="<<value.overlay<<" normals="<<value.normals<<" allocated="<<value.allocated
+                    <<" bytes="<<value.bytes<<" complete="<<value.complete<<" parallel="<<value.parallel
+                    <<" wait="<<value.us[0]<<" allocation="<<value.us[1]<<" encode="<<value.us[2]
+                    <<" fence="<<value.us[3]<<" map="<<value.us[4]<<" unpack="<<value.us[5]<<" cleanup="<<value.us[6]
+                    <<" rows="<<value.rows_us<<" bounds="<<value.bounds_us<<'\n';
+            }
+            output<<"scene-readback-trace: count="<<records.size()<<" dropped="<<dropped<<'\n';
+            const auto text=output.str();std::fwrite(text.data(),1,text.size(),stderr);
+        } catch(...) {}
+    }
+};
+struct SceneReadbackCostScope {
+    SceneReadbackCost value;
+    SceneReadbackCostTrace* trace{};
+    std::chrono::steady_clock::time_point last{};
+    unsigned phase{};
+    SceneReadbackCostScope(std::uint32_t width,std::uint32_t height,bool overlay) {
+        const auto* frames=std::getenv("STARFOX_TEST_FRAMES");
+        const auto* requested=std::getenv("STARFOX_TRACE_SF2_RECOVERY");
+        if(frames && std::strtoull(frames,nullptr,10)>0 && requested && std::strcmp(requested,"1")==0) {
+            static thread_local SceneReadbackCostTrace collector;
+            trace=&collector;value.width=width;value.height=height;value.overlay=overlay;
+            last=std::chrono::steady_clock::now();
+        }
+    }
+    void mark() {
+        if(!trace || phase>=value.us.size())return;
+        const auto now=std::chrono::steady_clock::now();
+        value.us[phase++]=std::uint64_t(std::chrono::duration_cast<std::chrono::microseconds>(now-last).count());last=now;
+    }
+    ~SceneReadbackCostScope(){if(trace){mark();trace->add(value);}}
+};
 template<class Predicate> void wait_stereo_worker(std::unique_lock<std::mutex>& lock,
     std::condition_variable& cv,Predicate ready) {
     auto* events=preparation_events;
@@ -409,12 +466,25 @@ void GpuSceneRecording::reset(std::uint32_t width,std::uint32_t height) {
     draws_.clear();raster_.clear();width_=width;height_=height;
 }
 void GpuSceneRecording::flush(RasterCommands& pending) {
+    flush(pending,false);
+}
+void GpuSceneRecording::flush_emissive(RasterCommands& pending) {
+    flush(pending,true);
+}
+void GpuSceneRecording::flush(RasterCommands& pending,bool emissive) {
     if(!width_ || !height_ || pending.width()!=width_ || pending.height()!=height_)
         throw std::runtime_error("Invalid recorded scene raster dimensions");
     if(pending.commands.empty()) return;
     raster_.push_back(std::move(pending));
     pending.reset(width_,height_);
-    draws_.emplace_back(GpuRasterDraw{&raster_.back(),true,true});
+    // Sprites, plasma and unlit spans have no normals. Do not allocate
+    // or write a full float4 surface plane for those runs. Higher bits
+    // carry motion plane IDs, independently of the surface bit.
+    const auto& commands=raster_.back().commands;
+    const bool surfaces=std::any_of(commands.begin(),commands.end(),
+        [](const RasterCommand& command){return (command.has_surface&1U)!=0;});
+    GpuRasterDraw draw{&raster_.back(),surfaces,true};draw.emissive=emissive;
+    draws_.emplace_back(draw);
 }
 void GpuSceneRecording::append_model(RasterCommands& pending,GpuModelDraw draw) {
     const auto scale=draw.settings.render_scale;
@@ -493,6 +563,7 @@ void GpuSceneRecording::replay(Framebuffer& frame,SurfaceBuffer* surfaces) const
     } restore{frame,frame.draw_scale()};
     for(const auto& draw:draws_) {
         if(const auto* model=std::get_if<GpuModelDraw>(&draw)) {
+            if(model->ray_only)continue;
             frame.set_draw_scale(model->settings.render_scale);
             SoftwareRenderer(model->settings).draw(*model->shape,model->pose,frame,false,
                 model->surface_metadata?surfaces:nullptr);
@@ -531,7 +602,10 @@ void GpuSceneRecording::replay(Framebuffer& frame,SurfaceBuffer* surfaces) const
             }
         } else {
             const auto& raster=std::get<GpuRasterDraw>(draw);
-            replay_raster_commands(*raster.commands,frame,raster.surface_metadata?surfaces:nullptr,false);
+            if(raster.emissive) {
+                const ScopedLayer unlit(frame,PixelLayer::world_geometry);
+                replay_raster_commands(*raster.commands,frame,nullptr,false);
+            } else replay_raster_commands(*raster.commands,frame,raster.surface_metadata?surfaces:nullptr,false);
         }
     }
 }
@@ -585,6 +659,7 @@ struct GpuScene::Impl {
     SDL_GPUBuffer* motions[2]{};Uint32 motion_capacity[2]{};
     SDL_GPUBuffer* ray_vertices{};
     SDL_GPUBuffer* msaa_palette{};
+    Uint32 msaa_palette_capacity{};
     SDL_GPUTransferBuffer* msaa_palette_upload{};
     struct RayTopology {
         std::vector<std::array<std::uint32_t,4>> triangles;
@@ -594,6 +669,12 @@ struct GpuScene::Impl {
     std::vector<RayTopology> ray_topologies;
     std::size_t ray_topology_bytes{};
     SDL_GPUTransferBuffer* ray_upload{};
+    // SF2's windowed colour passes read back the same raster repeatedly.
+    // Only a completed and unmapped download can be reused.
+    SDL_GPUTransferBuffer* overlay_download{};
+    Uint32 overlay_capacity{};
+    RowWorkers readback_workers;
+    std::vector<SurfaceBuffer::WrittenBounds> readback_bounds;
     Uint32 ray_capacity{},topology_capacity{},ray_vertex_count{};
     SDL_GPUBuffer* ray_material_topology{};
     SDL_GPUTransferBuffer* ray_material_upload{};
@@ -606,6 +687,8 @@ struct GpuScene::Impl {
     static void require(bool value){if(!value) throw std::runtime_error(SDL_GetError());}
     void release()noexcept {
         model_uploads={};
+        if(overlay_download) SDL_ReleaseGPUTransferBuffer(device,overlay_download);
+        overlay_download=nullptr;overlay_capacity=0;
         if(fence) {
             wait_gpu_retirement(device,true,&fence,1);
             timestamp_retired(fence);
@@ -626,7 +709,7 @@ struct GpuScene::Impl {
         msaa_layer_mapper.reset();
         if(msaa_palette) SDL_ReleaseGPUBuffer(device,msaa_palette);
         if(msaa_palette_upload) SDL_ReleaseGPUTransferBuffer(device,msaa_palette_upload);
-        msaa_palette=nullptr;msaa_palette_upload=nullptr;
+        msaa_palette=nullptr;msaa_palette_upload=nullptr;msaa_palette_capacity=0;
         ray_output={};ray_vertex_count=0;
         ray_expander.release_device();
         if(ray_vertices) SDL_ReleaseGPUBuffer(device,ray_vertices);
@@ -769,14 +852,21 @@ struct GpuScene::Impl {
         // and an extra GPU copy/barrier pair for every caster model.
         ray_vertex_count+=Uint32(triangles.size()*3U);
     }
-    SDL_GPUBuffer* upload_msaa_palette(SDL_GPUCommandBuffer* command,std::span<const Rgba8> palette) {
+    SDL_GPUBuffer* upload_msaa_palette(SDL_GPUCommandBuffer* command,std::span<const Rgba8> palette,
+        std::span<const std::uint32_t> math={}) {
         if(palette.empty() || palette.size()>256) throw std::runtime_error("Invalid MSAA palette");
+        const Uint32 bytes=1024U+Uint32(math.size_bytes());
+        if(bytes>msaa_palette_capacity) {
+            if(msaa_palette)SDL_ReleaseGPUBuffer(device,msaa_palette);
+            if(msaa_palette_upload)SDL_ReleaseGPUTransferBuffer(device,msaa_palette_upload);
+            msaa_palette=nullptr;msaa_palette_upload=nullptr;msaa_palette_capacity=bytes;
+        }
         if(!msaa_palette) {
-            SDL_GPUBufferCreateInfo b{SDL_GPU_BUFFERUSAGE_COMPUTE_STORAGE_READ,1024,0};
+            SDL_GPUBufferCreateInfo b{SDL_GPU_BUFFERUSAGE_COMPUTE_STORAGE_READ,msaa_palette_capacity,0};
             msaa_palette=SDL_CreateGPUBuffer(device,&b);require(msaa_palette);
         }
         if(!msaa_palette_upload) {
-            SDL_GPUTransferBufferCreateInfo t{SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD,1024,0};
+            SDL_GPUTransferBufferCreateInfo t{SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD,msaa_palette_capacity,0};
             msaa_palette_upload=SDL_CreateGPUTransferBuffer(device,&t);require(msaa_palette_upload);
         }
         auto* words=static_cast<Uint32*>(SDL_MapGPUTransferBuffer(device,msaa_palette_upload,true));require(words);
@@ -784,9 +874,10 @@ struct GpuScene::Impl {
         for(unsigned i=0;i<palette.size();++i) {
             const auto c=palette[i];words[i]=Uint32(c.r)|(Uint32(c.g)<<8)|(Uint32(c.b)<<16)|(Uint32(c.a)<<24);
         }
+        if(!math.empty())std::copy(math.begin(),math.end(),words+256);
         SDL_UnmapGPUTransferBuffer(device,msaa_palette_upload);
         auto* copy=SDL_BeginGPUCopyPass(command);require(copy);
-        SDL_GPUTransferBufferLocation from{msaa_palette_upload,0};SDL_GPUBufferRegion to{msaa_palette,0,1024};
+        SDL_GPUTransferBufferLocation from{msaa_palette_upload,0};SDL_GPUBufferRegion to{msaa_palette,0,bytes};
         SDL_UploadToGPUBuffer(copy,&from,&to,true);SDL_EndGPUCopyPass(copy);return msaa_palette;
     }
     void finish() {
@@ -1119,6 +1210,9 @@ GpuRasterOutput GpuScene::enqueue_batch(void* device,void* command,std::uint32_t
             ~ModelUploadBatch(){for(auto& model:models) model.end_upload_batch();}
         } upload_batch{impl_->models};
         unsigned draw_index=0;
+        // Cycle on the first raster pass to protect in-flight frames. Once
+        // merged, scratch pixels and surfaces are free for the next pass.
+        bool raster_consumed=false;
         int output_owner=-1;
         for(const auto& draw:draws) {
             const auto draw_ticket=impl_->draw_timestamps.begin(static_cast<SDL_GPUDevice*>(device),
@@ -1132,6 +1226,7 @@ GpuRasterOutput GpuScene::enqueue_batch(void* device,void* command,std::uint32_t
             std::optional<GpuProjection::MotionSurfaceSettings> deferred_motion;
             bool world_sprite=false;
             if(const auto* model=std::get_if<GpuModelDraw>(&draw)) {
+                if(model->ray_only && (!encode_rays || !model->ray_geometry || model->emissive))continue;
                 scene_counters::add(scene_counters::Counter::model_draws);
                 const auto scale=model->settings.render_scale;
                 // Never hand a draw to the renderer whose raster buffers hold
@@ -1141,7 +1236,7 @@ GpuRasterOutput GpuScene::enqueue_batch(void* device,void* command,std::uint32_t
                 if(int(model_slot)==output_owner) model_slot^=1U;
                 const bool custom=model->logical_viewport[0]!=0;
                 world_sprite=model->geometry_depth && model->identity.has_value();
-                const bool fuse_model=fused && !model->previous_pose && !output.motion
+                const bool fuse_model=fused && !model->ray_only && !model->previous_pose && !output.motion
                     && (fuse_world || (!model->emissive && !world_sprite))
                     && !((model->logical_viewport[0] || jitter!=std::array<float,2>{}) && model->pose.simple_scaled_sprite);
                 const bool lend_background=fuse_model && preserve_background && output.row_span_canonical
@@ -1176,7 +1271,7 @@ GpuRasterOutput GpuScene::enqueue_batch(void* device,void* command,std::uint32_t
                 front=renderer.enqueue(device,command,*model->shape,pose,model->settings,
                     custom?model->logical_viewport[0]:width/scale,custom?model->logical_viewport[1]:height/scale,model->surface_metadata,fuse_model && output.pixels?&output:nullptr,nullptr,model->geometry_depth,
                     casts_rays?&rays:nullptr,previous?&*previous:nullptr,model_jitter,
-                    custom?std::array<std::uint32_t,2>{width,height}:std::array<std::uint32_t,2>{},msaa?&msaa_faces:nullptr,msaa?msaa->samples:8,
+                    custom?std::array<std::uint32_t,2>{width,height}:std::array<std::uint32_t,2>{},msaa && !model->ray_only?&msaa_faces:nullptr,msaa?msaa->samples:8,
                     merge_motion?&deferred_motion:nullptr,
                     fuse_model?((world_sprite?1U:0U)|(model->emissive?2U:0U)):0U,
                     lend_background,model->prepared_topology,model->prepared_projection,model->prepared_gpu,model->prepared_faces,model->prepared_rays,
@@ -1195,6 +1290,7 @@ GpuRasterOutput GpuScene::enqueue_batch(void* device,void* command,std::uint32_t
                     }
                     else impl_->append_rays(static_cast<SDL_GPUCommandBuffer*>(command),rays);
                 }
+                if(model->ray_only)continue;
                 if(fuse_model) {
                     if(output.pixels && front.pixels==output.pixels) ++inplace_models;
                     if(world_sprite || model->emissive) ++fused_world_models;
@@ -1273,16 +1369,19 @@ GpuRasterOutput GpuScene::enqueue_batch(void* device,void* command,std::uint32_t
                 const auto& raster=std::get<GpuRasterDraw>(draw);
                 front=impl_->raster.enqueue_commands(device,command,*raster.commands,
                     raster.surface_metadata,raster.gpu_binning,
-                    raster.independent_raster_size?std::array<std::uint32_t,2>{width,height}:std::array<std::uint32_t,2>{},jitter,raster.prepared_row_bins);
+                    raster.independent_raster_size?std::array<std::uint32_t,2>{width,height}:std::array<std::uint32_t,2>{},jitter,raster.prepared_row_bins,raster_consumed);
                 if(!front.pixels) throw std::runtime_error(impl_->raster.status());
             }
             accumulate_msaa(front,msaa_faces);
             const auto back=output;
             const auto* model_draw=std::get_if<GpuModelDraw>(&draw);
+            const auto* raster_draw=std::get_if<GpuRasterDraw>(&draw);
             output_owner=-1;
             output=enqueue(command,front,back.pixels?&back:nullptr,world_sprite,
-                model_draw && model_draw->emissive,nullptr,0,0,deferred_motion?&*deferred_motion:nullptr);
+                (model_draw && model_draw->emissive) || (raster_draw && raster_draw->emissive),
+                nullptr,0,0,deferred_motion?&*deferred_motion:nullptr);
             if(!output.pixels) throw std::runtime_error(impl_->status);
+            if(raster_draw) raster_consumed=true;
             if(deferred_motion) ++inline_motion_models;
         }
         if(!output.pixels) {
@@ -1706,26 +1805,33 @@ GpuRasterOutput GpuScene::resident_output() const noexcept {
 #endif
 }
 void* GpuScene::msaa_output() const noexcept {return impl_->msaa_result;}
-bool GpuScene::resolve_msaa_palette(std::span<const Rgba8> palette) {
+bool GpuScene::resolve_msaa_palette(std::span<const Rgba8> palette,
+    std::span<const std::uint32_t> colour_math,unsigned scale) {
 #if defined(STARFOX_SDL_GPU_EFFECTS)
     SDL_GPUCommandBuffer* command=nullptr;
     try {
         if(!impl_->resident.pixels || !impl_->msaa_result) throw std::runtime_error("No resident MSAA scene to resolve");
         impl_->retire_submission();
         command=SDL_AcquireGPUCommandBuffer(impl_->device);Impl::require(command);
-        auto* colors=impl_->upload_msaa_palette(command,palette);
-        auto* output=impl_->msaa[0].resolve_scene(command,colors);
+        const auto& raster=impl_->resident;
+        if(!colour_math.empty() && (!scale || raster.width%scale || raster.height%scale ||
+            colour_math.size()!=std::size_t(raster.width/scale)*(raster.height/scale)))
+            throw std::runtime_error("Mismatched MSAA colour window grid");
+        auto* colors=impl_->upload_msaa_palette(command,palette,colour_math);
+        auto* output=impl_->msaa[0].resolve_scene(command,colors,colour_math.empty()?0:scale);
         if(!output) throw std::runtime_error(impl_->msaa[0].status());
         auto* submitted=command;command=nullptr;
         impl_->fence=SDL_SubmitGPUCommandBufferAndAcquireFence(submitted);Impl::require(impl_->fence);
         impl_->msaa_result=output;impl_->resident.msaa_color=output;
+        if(!colour_math.empty() && std::getenv("STARFOX_TRACE_MSAA"))
+            std::cerr<<"msaa-colour-window: resolved "<<raster.width/scale<<'x'<<raster.height/scale<<'\n';
         impl_->status="Retained MSAA palette resolved without geometry replay";return true;
     } catch(const std::exception& error) {
         if(command) SDL_CancelGPUCommandBuffer(command);
         impl_->msaa_result=nullptr;impl_->resident.msaa_color=nullptr;impl_->status=error.what();
     }
 #else
-    (void)palette;
+    (void)palette;(void)colour_math;(void)scale;
 #endif
     return false;
 }
@@ -1746,7 +1852,7 @@ bool GpuScene::wait_for_completion() {
     return false;
 #endif
 }
-bool GpuScene::readback(Framebuffer& frame,SurfaceBuffer* surfaces) {
+bool GpuScene::readback(Framebuffer& frame,SurfaceBuffer* surfaces,bool overlay) {
 #if defined(STARFOX_SDL_GPU_EFFECTS)
     const auto output=resident_output();
     if(!output.device || !output.pixels || !output.width || !output.height
@@ -1756,13 +1862,32 @@ bool GpuScene::readback(Framebuffer& frame,SurfaceBuffer* surfaces) {
     SDL_GPUCommandBuffer* command=nullptr;
     SDL_GPUTransferBuffer* transfer=nullptr;
     SDL_GPUFence* fence=nullptr;
+    bool mapped=false;
+    SceneReadbackCostScope cost{output.width,output.height,overlay};
     try {
         if(!wait_for_completion()) return false;
+        cost.mark();
         const Uint32 pixels=output.width*output.height,bytes=pixels*4;
         const bool normals=surfaces && output.surfaces;
         SDL_GPUTransferBufferCreateInfo info{};
         info.usage=SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD;info.size=bytes+(normals?pixels*16:0);
-        transfer=SDL_CreateGPUTransferBuffer(device,&info);Impl::require(transfer);
+        cost.value.bytes=info.size;cost.value.normals=normals;
+        // One retained buffer per scene, capped at a 3x ultrawide frame
+        // with surface metadata. Larger one-off captures stay transient.
+        const bool cache=overlay && info.size<=32U*1024*1024;
+        Uint32 capacity=info.size;
+        if(cache && impl_->overlay_capacity>=info.size) {
+            transfer=std::exchange(impl_->overlay_download,nullptr);
+            capacity=std::exchange(impl_->overlay_capacity,0U);
+        } else {
+            if(overlay && impl_->overlay_download) {
+                SDL_ReleaseGPUTransferBuffer(device,impl_->overlay_download);
+                impl_->overlay_download=nullptr;impl_->overlay_capacity=0;
+            }
+            transfer=SDL_CreateGPUTransferBuffer(device,&info);Impl::require(transfer);
+            cost.value.allocated=true;
+        }
+        cost.mark();
         command=SDL_AcquireGPUCommandBuffer(device);Impl::require(command);
         auto* copy=SDL_BeginGPUCopyPass(command);Impl::require(copy);
         for(unsigned i=0;i<(normals?2U:1U);++i) {
@@ -1773,34 +1898,86 @@ bool GpuScene::readback(Framebuffer& frame,SurfaceBuffer* surfaces) {
         SDL_EndGPUCopyPass(copy);
         auto* submitted=command;command=nullptr;
         fence=SDL_SubmitGPUCommandBufferAndAcquireFence(submitted);Impl::require(fence);
+        cost.mark();
         Impl::require(SDL_WaitForGPUFences(device,true,&fence,1));
+        cost.mark();
         const bool coverage=frame.tracks_write_coverage();
-        if(coverage) frame.begin_write_coverage();
+        if(coverage && !overlay) frame.begin_write_coverage();
         const auto* packed=static_cast<const Uint32*>(SDL_MapGPUTransferBuffer(device,transfer,false));Impl::require(packed);
+        mapped=true;
+        cost.mark();
         const auto* values=reinterpret_cast<const float*>(packed+pixels);
-        if(surfaces) surfaces->clear();
+        if(surfaces && !overlay) surfaces->clear();
         if(frame.draw_scale()>1) frame.enable_dither_pairs(true);
-        frame.clear_dither_pairs();
-        for(unsigned y=0;y<output.height;++y) for(unsigned x=0;x<output.width;++x) {
-            const auto i=std::size_t(y)*output.width+x;
-            if(coverage && (packed[i]&(1U<<26))) frame.set_stored(x,y,std::uint8_t(packed[i]));
-            else frame.pixels()[i]=std::uint8_t(packed[i]);
-            if(packed[i]&0x80000000U) frame.set_dither_alternate(i,std::uint8_t(packed[i]>>8));
-            if(frame.layer_tags_enabled()) frame.layer_tags()[i]=gpu_pixel_layer(packed[i]);
-            if(normals && (packed[i]&(1U<<24))) surfaces->set(x,y,
-                {values[i*4],values[i*4+1],values[i*4+2],values[i*4+3]},std::uint8_t(packed[i]>>16));
+        if(!overlay) frame.clear_dither_pairs();
+        const auto* test_frames=std::getenv("STARFOX_TEST_FRAMES");
+        const auto* parallel_test=std::getenv("STARFOX_TEST_PARALLEL_SCENE_READBACK");
+        const bool override_workers=test_frames && std::strtoull(test_frames,nullptr,10)>0 && parallel_test;
+        // Large SF2 overlay recoveries unpack colour, coverage and normals.
+        // Small frames and ordinary scene readbacks retain the serial path.
+        const bool parallel=!frame.command_buffer() && output.height>=32U &&
+            (override_workers ? std::strcmp(parallel_test,"1")==0 :
+                overlay && std::size_t(output.width)*output.height>=512U*224U);
+        if(parallel && normals)impl_->readback_bounds.resize(output.height);
+        const auto samples=parallel && normals?surfaces->writable_samples():std::span<SurfaceSample>{};
+        const auto rows_begin=cost.trace?std::chrono::steady_clock::now():std::chrono::steady_clock::time_point{};
+        const auto unpack_rows=[&](unsigned first,unsigned last) {
+            // Coverage, tags and dither provenance are byte/word arrays, not
+            // packed bitsets. With command recording disabled all stores are
+            // disjoint per row; allocation and GPU operations stay on the caller.
+            for(unsigned y=first;y<last;++y) {
+                SurfaceBuffer::WrittenBounds bounds;
+                for(unsigned x=0;x<output.width;++x) {
+                    const auto i=std::size_t(y)*output.width+x;
+                    if(overlay && !(packed[i]&(1U<<26))) continue;
+                    if(overlay && surfaces) surfaces->invalidate(x,y);
+                    if(coverage && (packed[i]&(1U<<26))) frame.set_stored(x,y,std::uint8_t(packed[i]));
+                    else frame.pixels()[i]=std::uint8_t(packed[i]);
+                    if(packed[i]&0x80000000U) frame.set_dither_alternate(i,std::uint8_t(packed[i]>>8));
+                    if(frame.layer_tags_enabled()) frame.layer_tags()[i]=gpu_pixel_layer(packed[i]);
+                    if(normals && (packed[i]&(1U<<24))) {
+                        SurfaceSample sample{values[i*4],values[i*4+1],values[i*4+2],values[i*4+3]};
+                        const auto palette=std::uint8_t(packed[i]>>16);
+                        if(parallel) {
+                            sample.palette_index=palette;sample.valid=true;samples[i]=sample;bounds.include(x,y);
+                        } else surfaces->set(x,y,sample,palette);
+                    }
+                }
+                if(parallel && normals)impl_->readback_bounds[y]=bounds;
+            }
+        };
+        if(parallel)impl_->readback_workers.parallel_rows(output.height,unpack_rows);
+        else unpack_rows(0,output.height);
+        const auto rows_done=cost.trace?std::chrono::steady_clock::now():rows_begin;
+        // Only the caller updates shared conservative bounds. Invalidation
+        // never shrinks them, matching the serial overlay setter semantics.
+        if(parallel && normals)
+            for(const auto& bounds:impl_->readback_bounds)surfaces->merge_written_bounds(bounds);
+        if(cost.trace) {
+            const auto bounds_done=std::chrono::steady_clock::now();
+            cost.value.parallel=parallel && impl_->readback_workers.worker_count()>1U;
+            cost.value.rows_us=std::uint64_t(std::chrono::duration_cast<std::chrono::microseconds>(rows_done-rows_begin).count());
+            cost.value.bounds_us=std::uint64_t(std::chrono::duration_cast<std::chrono::microseconds>(bounds_done-rows_done).count());
         }
+        cost.mark();
         SDL_UnmapGPUTransferBuffer(device,transfer);
-        SDL_ReleaseGPUFence(device,fence);SDL_ReleaseGPUTransferBuffer(device,transfer);
+        mapped=false;
+        SDL_ReleaseGPUFence(device,fence);
+        if(cache) {
+            impl_->overlay_download=transfer;
+            impl_->overlay_capacity=capacity;
+        } else SDL_ReleaseGPUTransferBuffer(device,transfer);
+        cost.mark();cost.value.complete=true;
         return true;
     } catch(const std::exception& error) {
         if(command) SDL_CancelGPUCommandBuffer(command);
         if(fence) SDL_ReleaseGPUFence(device,fence);
+        if(mapped) SDL_UnmapGPUTransferBuffer(device,transfer);
         if(transfer) SDL_ReleaseGPUTransferBuffer(device,transfer);
         impl_->status=error.what();
     }
 #else
-    (void)frame;(void)surfaces;
+    (void)frame;(void)surfaces;(void)overlay;
 #endif
     return false;
 }

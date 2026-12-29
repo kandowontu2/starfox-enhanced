@@ -28,11 +28,14 @@ int main() try {
     require(output.status().find("callback-frames=")!=std::string::npos);
     require(output.push(samples) && output.queued_bytes()==0);
     require(output.set_active(true));
+    output.set_options({starfox::audio::OutputMode::surround,70,125,true});
     for(unsigned i=0;i<100;++i) {
         require(output.push(samples));
         require(output.queued_bytes()>=0 && output.queued_bytes()<=32000*4*starfox::app::realtime_audio_limit_ms/1000);
     }
     require(!output.push(std::span<const int16_t>(samples.data(),3)));
+    require(output.clear() && output.queued_bytes()==0);
+    require(output.push(samples));
     const std::array<int16_t,10000> oversized{};require(!output.push(oversized));
     require(output.set_active(false) && output.queued_bytes()==0);
     require(output.set_active(false) && output.push(samples) && output.queued_bytes()==0);

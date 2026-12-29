@@ -414,7 +414,7 @@ struct GpuRaster::Impl {
         SDL_GPUTransferBufferCreateInfo info{usage,bytes,0};
         target=SDL_CreateGPUTransferBuffer(device,&info);require_raster(target);capacity=bytes;
     }
-    void render(RasterCommands& batch,Framebuffer* frame,SurfaceBuffer* surfaces,bool keep_surfaces,bool gpu_binning=false,SDL_GPUCommandBuffer* borrowed=nullptr,bool coverage=false,std::array<std::uint32_t,2> raster_size={},std::array<float,2> jitter={},bool prepared_row_bins=false) {
+    void render(RasterCommands& batch,Framebuffer* frame,SurfaceBuffer* surfaces,bool keep_surfaces,bool gpu_binning=false,SDL_GPUCommandBuffer* borrowed=nullptr,bool coverage=false,std::array<std::uint32_t,2> raster_size={},std::array<float,2> jitter={},bool prepared_row_bins=false,bool reuse_consumed_outputs=false) {
         last_occupied_capacity=0;last_row_tile=last_pixel=last_single_face=last_mask_tile=false;
         if(!valid_raster_jitter(jitter)) throw std::runtime_error("Invalid raster jitter");
         if(borrowed && (fence || command || !retired_fences.empty())) throw std::runtime_error("Finish submitted raster work before borrowing a command buffer");
@@ -452,6 +452,14 @@ struct GpuRaster::Impl {
         scene_counters::add(scene_counters::Counter::raster_commands,batch.commands.size());
         scene_counters::add(scene_counters::Counter::raster_bytes,bytes[0]);
         Uint32 offsets[4]{},lengths[4]{};std::uint64_t total=0;
+        // A growing projectile adds a few spans each tick. Reallocating at
+        // each new high-water mark discards every SDL backing buffer cycled
+        // earlier in this scene. Reserve bounded chunks for variable inputs
+        // only. Copy lengths, dispatch counts and output sizes stay exact.
+        const auto capacity=[&](Uint32 bytes,Uint32 chunk) {
+            if(!borrowed || !gpu_bins || bytes>UINT32_MAX-(chunk-1U))return bytes;
+            return (bytes+chunk-1U)&~(chunk-1U);
+        };
         for(unsigned i=0;i<4;++i) {
             // GPU bin passes initialize these buffers completely. They need
             // capacity, not placeholder CPU data or copy-pass submissions.
@@ -459,12 +467,15 @@ struct GpuRaster::Impl {
             if(bytes[i]>UINT32_MAX-16) throw std::runtime_error("Native raster commands too large");
             lengths[i]=std::max(16U,(Uint32(bytes[i])+3)&~3U);offsets[i]=Uint32(total);total+=lengths[i];
             if(total>UINT32_MAX) throw std::runtime_error("Native raster upload too large");
-            buffer(i,lengths[i]);
+            buffer(i,capacity(lengths[i],i==0?128U*1024U:32U*1024U));
         }
         const Uint32 pixel_bytes=Uint32(count*4),surface_bytes=keep_surfaces?Uint32(count*16):0;
-        if(gpu_bins) {buffer(1,Uint32((tiles+1+(tiles+63)/64)*4));buffer(2,Uint32((tiles+references)*4));}
+        if(gpu_bins) {
+            buffer(1,Uint32((tiles+1+(tiles+63)/64)*4));
+            buffer(2,capacity(Uint32((tiles+references)*4),32U*1024U));
+        }
         buffer(4,pixel_bytes);buffer(5,surface_bytes);
-        transfer(upload,upload_size,Uint32(total),SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD);
+        transfer(upload,upload_size,capacity(Uint32(total),128U*1024U),SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD);
         if(frame) transfer(download,download_size,pixel_bytes+surface_bytes,SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD);
         auto* mapped=static_cast<Uint8*>(SDL_MapGPUTransferBuffer(device,upload,true));require_raster(mapped);
         for(unsigned i=0;i<4;++i) {
@@ -498,7 +509,7 @@ struct GpuRaster::Impl {
         SDL_PushGPUComputeUniformData(command,0,settings,sizeof(settings));
         buffer(6,16);
         SDL_GPUStorageBufferReadWriteBinding outputs[3]{};outputs[0].buffer=buffers[4];outputs[1].buffer=buffers[5];outputs[2].buffer=buffers[6];
-        outputs[0].cycle=outputs[1].cycle=outputs[2].cycle=true;
+        outputs[0].cycle=outputs[1].cycle=outputs[2].cycle=!borrowed || !reuse_consumed_outputs;
         auto* pass=scene_counters::begin_compute_pass(command,nullptr,0,outputs,3);require_raster(pass);
         SDL_GPUBuffer* inputs[]{buffers[0],buffers[1],buffers[2],buffers[3],buffers[0],buffers[0],buffers[0],buffers[0]};
         SDL_BindGPUComputePipeline(pass,pipeline);SDL_BindGPUComputeStorageBuffers(pass,0,inputs,8);
@@ -618,14 +629,14 @@ GpuRasterDispatchInfo GpuRaster::dispatch_info() const noexcept {
 #endif
     return {};
 }
-GpuRasterOutput GpuRaster::enqueue_commands(void* device,void* command,RasterCommands& batch,bool surfaces,bool gpu_binning,std::array<std::uint32_t,2> raster_size,std::array<float,2> jitter,bool prepared_row_bins) {
+GpuRasterOutput GpuRaster::enqueue_commands(void* device,void* command,RasterCommands& batch,bool surfaces,bool gpu_binning,std::array<std::uint32_t,2> raster_size,std::array<float,2> jitter,bool prepared_row_bins,bool reuse_consumed_outputs) {
 #if defined(STARFOX_SDL_GPU_EFFECTS)
     if(impl_) {impl_->last_occupied_capacity=0;impl_->last_row_tile=impl_->last_pixel=impl_->last_single_face=impl_->last_mask_tile=false;}
     if(!device || !command) return {};
     if(!impl_ || impl_->device!=device) impl_=std::make_unique<Impl>();
     try {
         if(!impl_->device) impl_->initialize(static_cast<SDL_GPUDevice*>(device),gpu_binning);
-        impl_->render(batch,nullptr,nullptr,surfaces,gpu_binning,static_cast<SDL_GPUCommandBuffer*>(command),true,raster_size,jitter,prepared_row_bins);
+        impl_->render(batch,nullptr,nullptr,surfaces,gpu_binning,static_cast<SDL_GPUCommandBuffer*>(command),true,raster_size,jitter,prepared_row_bins,reuse_consumed_outputs);
         impl_->status="Raster commands enqueued on caller command buffer";
         return {device,impl_->buffers[4],surfaces?impl_->buffers[5]:nullptr,impl_->width,impl_->height,impl_->generation};
     }catch(const std::exception& error){

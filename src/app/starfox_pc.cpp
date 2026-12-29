@@ -24,8 +24,13 @@ extern "C" void StarfoxPS5_HideSplashScreen(void);
 #include "starfox/audio/msu1_audio.hpp"
 #include "starfox/audio/stem_mixer.hpp"
 #include "starfox/audio/parallel_stem_executor.hpp"
+#include "starfox/audio/output_processor.hpp"
+#include "starfox/render/emissive_shapes.hpp"
+#include "starfox/render/emissive_model_draw.hpp"
+#include "starfox/render/visible_model_surfaces.hpp"
 #include "starfox/audio/msu1_pack.hpp"
 #include "starfox/app/runtime_input.hpp"
+#include "starfox/app/atomic_file.hpp"
 #include "starfox/app/update_service.hpp"
 #include "starfox/app/presentation_capture.hpp"
 #include "starfox/app/touch_overlay.hpp"
@@ -34,6 +39,11 @@ extern "C" void StarfoxPS5_HideSplashScreen(void);
 #include "starfox/assets/embedded.hpp"
 #include "starfox/assets/rom.hpp"
 #include "starfox/assets/runtime_bundle.hpp"
+#include "starfox/assets/starfox2_bundle.hpp"
+#include "starfox/simulation/starfox2_session.hpp"
+#include "starfox/render/starfox2_frame.hpp"
+#include "starfox/render/starfox2_presentation.hpp"
+#include "starfox/render/starfox2_effects.hpp"
 #include "starfox/assets/shape_decoder.hpp"
 #include "starfox/input/buttons.hpp"
 #include "starfox/input/input_latch.hpp"
@@ -173,6 +183,34 @@ extern "C" void StarfoxPS5_HideSplashScreen(void);
 namespace {
 
 using starfox::input::ButtonMask;
+
+bool trace_sf2_recovery_enabled() {
+    static const bool enabled=[] {
+        const auto* frames=std::getenv("STARFOX_TEST_FRAMES");
+        const auto* trace=std::getenv("STARFOX_TRACE_SF2_RECOVERY");
+        return frames && std::strtoull(frames,nullptr,10)>0 && trace && std::string_view(trace)=="1";
+    }();
+    return enabled;
+}
+struct Sf2RecoveryGpuPass {
+    std::uint32_t source_slice{},width{},height{},filter{},lighting{};
+    bool presentation{},surfaces{},success{};
+    std::uint64_t flush_us{},apply_us{};
+};
+struct Sf2RecoveryGpuTrace {
+    static constexpr std::size_t budget=4096;
+    std::uint32_t source_slice{};
+    std::vector<Sf2RecoveryGpuPass> passes;
+    std::size_t dropped{};
+    Sf2RecoveryGpuTrace(){passes.reserve(budget);}
+    void add(Sf2RecoveryGpuPass value) {
+        if(passes.size()<budget)passes.push_back(value);else ++dropped;
+    }
+};
+Sf2RecoveryGpuTrace& sf2_recovery_gpu_trace() {
+    static thread_local Sf2RecoveryGpuTrace trace;
+    return trace;
+}
 
 constexpr std::uint32_t snes_width = 256U;
 constexpr std::uint32_t snes_height = 224U;
@@ -466,6 +504,10 @@ struct PresentationEffects {
     std::uint8_t chromatic_aberration{};
     std::uint8_t hdr_effect{};
     bool touch_controls{};
+    // Already-composed native pixels can enter the existing filter/effect
+    // chain while the indexed frame retains layer and coverage metadata.
+    std::span<const std::uint8_t> source_rgba;
+    std::span<const std::uint32_t> model_colour_math;
 };
 
 starfox::render::GpuEffectSettings::HorizontalWipe gpu_horizontal_wipe(
@@ -1006,6 +1048,8 @@ std::vector<std::uint8_t> read_binary_file(
     return bytes;
 }
 
+#endif // STARFOX_HAS_EMBEDDED_ASSETS
+
 struct RuntimeInputDialogState {
     std::atomic<bool> complete{};
     std::string selection;
@@ -1032,25 +1076,27 @@ void ios_runtime_input_dialog_callback(void* userdata,
 
 std::filesystem::path choose_runtime_input(
     const std::filesystem::path& companion_path,
-    [[maybe_unused]] SDL_Renderer* renderer) {
+    [[maybe_unused]] SDL_Renderer* renderer,
+    [[maybe_unused]] bool starfox2 = false) {
+    [[maybe_unused]] const auto filename = companion_path.filename().string();
+    [[maybe_unused]] const std::string builder_command = starfox2
+        ? "starfox_asset_builder --starfox2" : "starfox_asset_builder";
 #if defined(__SWITCH__)
     throw std::runtime_error{
-        "Starfox-Assets.BIN was not found. Create it on a PC with "
-        "starfox_asset_builder, then copy it beside StarFoxEnhanced.nro"};
+        filename + " was not found. Create it on a PC with "
+        + builder_command + ", then copy it beside StarFoxEnhanced.nro"};
 #elif defined(SDL_PLATFORM_VITA)
     throw std::runtime_error{
-        "Starfox-Assets.BIN was not found. Create it on a PC with "
-        "starfox_asset_builder, then copy it to "
-        "ux0:data/StarFoxEnhanced/Starfox-Assets.BIN"};
+        filename + " was not found. Create it on a PC with "
+        + builder_command + ", then copy it to ux0:data/StarFoxEnhanced/"};
 #elif defined(STARFOX_PS5)
     throw std::runtime_error{
-        "Starfox-Assets.BIN was not found. Create it on a PC with "
-        "starfox_asset_builder, then copy it to "
-        "/data/StarFoxEnhanced/ or into the title folder beside eboot.bin"};
+        filename + " was not found. Create it on a PC with "
+        + builder_command + ", then copy it to /data/StarFoxEnhanced/ or into the title folder beside eboot.bin"};
 #elif defined(STARFOX_UWP)
     if (renderer == nullptr) {
         throw std::runtime_error{
-            "Starfox-Assets.BIN was not found in LocalState"};
+            filename + " was not found in LocalState"};
     }
     // Xbox has no useful native file picker for sideloaded UWP games. Keep
     // the process alive on a clear provisioning screen so Device Portal can
@@ -1069,6 +1115,8 @@ std::filesystem::path choose_runtime_input(
         SDL_Event event;
         while (SDL_PollEvent(&event)) {
             if (event.type == SDL_EVENT_QUIT
+                || (starfox2 && event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN
+                    && event.gbutton.button == SDL_GAMEPAD_BUTTON_EAST)
                 || (event.type == SDL_EVENT_KEY_DOWN
                     && event.key.scancode == SDL_SCANCODE_ESCAPE)) {
                 running = false;
@@ -1094,8 +1142,9 @@ std::filesystem::path choose_runtime_input(
             static_cast<void>(SDL_RenderDebugText(
                 renderer, x, y, terminated.c_str()));
         };
-        draw_centered(42.0F, "STARFOX-ASSETS.BIN NOT FOUND");
-        draw_centered(66.0F, "CREATE IT ON A PC WITH STARFOX_ASSET_BUILDER");
+        draw_centered(42.0F, filename + " NOT FOUND");
+        draw_centered(66.0F, builder_command);
+        if(starfox2)draw_centered(130.0F, "B / ESC TO RETURN");
         draw_centered(82.0F, "UPLOAD IT TO THIS APP'S LOCALSTATE FOLDER");
         draw_centered(106.0F, "THE GAME WILL CONTINUE WHEN THE FILE APPEARS");
         SDL_RenderPresent(renderer);
@@ -1104,7 +1153,7 @@ std::filesystem::path choose_runtime_input(
     throw std::runtime_error{"runtime asset provisioning was canceled"};
 #elif defined(SDL_PLATFORM_IOS)
     if (renderer == nullptr) {
-        throw std::runtime_error{"Starfox-Assets.BIN was not found in the app's Documents folder"};
+        throw std::runtime_error{filename + " was not found in the app's Documents folder"};
     }
     auto* window = SDL_GetRenderWindow(renderer);
     if (window == nullptr) {
@@ -1138,12 +1187,21 @@ std::filesystem::path choose_runtime_input(
     return std::filesystem::path{state.selection};
 #else
     RuntimeInputDialogState state;
-    constexpr std::array filters{
-        SDL_DialogFileFilter{"Star Fox data", "bin;sfc;smc"},
+    const std::array filters{
+        SDL_DialogFileFilter{starfox2 ? "Star Fox 2 ROM or assets" : "Star Fox / Starwing ROM or assets", "bin;sfc;smc"},
         SDL_DialogFileFilter{"All files", "*"},
     };
-    SDL_ShowOpenFileDialog(runtime_input_dialog_callback, &state, nullptr,
-        filters.data(), static_cast<int>(filters.size()), nullptr, false);
+    const auto properties = SDL_CreateProperties();
+    if (!properties) throw std::runtime_error{SDL_GetError()};
+    SDL_SetPointerProperty(properties, SDL_PROP_FILE_DIALOG_FILTERS_POINTER,
+        const_cast<SDL_DialogFileFilter*>(filters.data()));
+    SDL_SetNumberProperty(properties, SDL_PROP_FILE_DIALOG_NFILTERS_NUMBER, filters.size());
+    SDL_SetStringProperty(properties, SDL_PROP_FILE_DIALOG_TITLE_STRING,
+        starfox2 ? "Select your Star Fox 2 ROM" : "Select your Star Fox / Starwing ROM");
+    SDL_SetPointerProperty(properties, SDL_PROP_FILE_DIALOG_WINDOW_POINTER,
+        renderer ? SDL_GetRenderWindow(renderer) : nullptr);
+    SDL_ShowFileDialogWithProperties(SDL_FILEDIALOG_OPENFILE, runtime_input_dialog_callback, &state, properties);
+    SDL_DestroyProperties(properties);
     bool quit_requested = false;
     while (!state.complete.load(std::memory_order_acquire)) {
         SDL_Event event;
@@ -1166,6 +1224,7 @@ std::filesystem::path choose_runtime_input(
 #endif
 }
 
+#if defined(STARFOX_HAS_EMBEDDED_ASSETS)
 struct RetailVariant {
     std::string_view name;
     std::uint32_t crc32;
@@ -1544,53 +1603,157 @@ private:
 void write_asset_companion(
     const std::filesystem::path& path,
     std::span<const std::uint8_t> bytes) {
-    std::error_code directory_error;
-    if (!path.parent_path().empty()) {
-        std::filesystem::create_directories(
-            path.parent_path(), directory_error);
-    }
-    if (directory_error) {
-        throw std::runtime_error{"unable to create asset directory: "
-            + path.parent_path().string() + ": "
-            + directory_error.message()};
-    }
-    auto temporary = path;
-    temporary += ".tmp";
-    {
-        std::ofstream stream{temporary,
-            std::ios::binary | std::ios::trunc};
-        if (!stream) {
-            throw std::runtime_error{
-                "unable to create asset companion: " + path.string()};
-        }
-        stream.write(reinterpret_cast<const char*>(bytes.data()),
-            static_cast<std::streamsize>(bytes.size()));
-        if (!stream) {
-            throw std::runtime_error{
-                "unable to write asset companion: " + path.string()};
-        }
-    }
-#if defined(_WIN32) && !defined(STARFOX_UWP)
-    if (!MoveFileExW(temporary.c_str(), path.c_str(),
-            MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH)) {
-        const auto error = GetLastError();
-        static_cast<void>(DeleteFileW(temporary.c_str()));
-        throw std::runtime_error{
-            "unable to install asset companion (Windows error "
-            + std::to_string(error) + "): " + path.string()};
-    }
-#else
-    std::error_code error;
-    std::filesystem::remove(path, error);
-    error.clear();
-    std::filesystem::rename(temporary, path, error);
-    if (error) {
-        std::filesystem::remove(temporary);
-        throw std::runtime_error{
-            "unable to install asset companion: " + path.string()
-            + ": " + error.message()};
+    starfox::app::AtomicFile file{path};
+    const std::string_view data{reinterpret_cast<const char*>(bytes.data()), bytes.size()};
+    if (!file.write(data) || !file.commit())
+        throw std::runtime_error{"unable to install asset companion: " + path.string()};
+}
+
+// Both games share the same search order and writable destination directory.
+std::vector<std::filesystem::path> runtime_companion_candidates(
+    const std::filesystem::path& executable_directory, const std::filesystem::path& destination) {
+    std::vector<std::filesystem::path> companion_candidates{destination};
+    const auto filename=destination.filename();
+    if (!executable_directory.empty() && executable_directory != destination.parent_path())
+        companion_candidates.emplace_back(executable_directory / filename);
+#if defined(__APPLE__) && !defined(SDL_PLATFORM_IOS)
+    // Also accept manually installed companions next to the .app.
+    const auto bundle=executable_directory.parent_path().parent_path();
+    if(bundle.extension()==".app")companion_candidates.emplace_back(bundle.parent_path()/filename);
+#endif
+#if defined(__SWITCH__)
+    // Keep the documented path plus the first release archive's outer-folder
+    // name as fallbacks for loaders that omit the NRO path from argv[0].
+    companion_candidates.emplace_back(
+        std::filesystem::path{"sdmc:/switch/StarFoxEnhanced"} / filename);
+    companion_candidates.emplace_back(
+        std::filesystem::path{"sdmc:/switch/StarFoxEnhanced-switch"} / filename);
+#endif
+#if defined(SDL_PLATFORM_VITA)
+    companion_candidates.emplace_back(
+        std::filesystem::path{"ux0:data/StarFoxEnhanced"} / filename);
+#endif
+#if defined(STARFOX_PS5)
+    // /data may be readable while the data folder fell back to the sandbox,
+    // and the title folder (/app0) is always readable; a companion found in
+    // either is copied into the writable data folder like any other.
+    companion_candidates.emplace_back(std::filesystem::path{"/data/StarFoxEnhanced"} / filename);
+#endif
+#if defined(STARFOX_UWP)
+    // Migrate companions provisioned according to the first UWP build's
+    // nested SDL preference path into the now-documented LocalState root.
+    if (char* preference_path =
+            SDL_GetPrefPath("StarFoxEnhanced", "StarFoxEnhanced");
+        preference_path != nullptr) {
+        companion_candidates.emplace_back(
+            std::filesystem::path{preference_path} / filename);
+        SDL_free(preference_path);
     }
 #endif
+#if !defined(STARFOX_UWP)
+    if (const auto* documents = SDL_GetUserFolder(SDL_FOLDER_DOCUMENTS);
+        documents != nullptr && *documents != '\0') {
+        companion_candidates.emplace_back(
+            std::filesystem::path{documents} / filename);
+        companion_candidates.emplace_back(std::filesystem::path{documents}
+            / "Star Fox Enhanced" / filename);
+    }
+#endif
+    return companion_candidates;
+}
+
+std::filesystem::path starfox2_companion_path(const std::filesystem::path& executable_directory) {
+    return writable_runtime_directory(executable_directory) / starfox::assets::starfox2_bundle_filename;
+}
+
+std::span<const std::uint8_t> starfox2_resource(int identifier) {
+#if defined(STARFOX_HAS_EMBEDDED_ASSETS)
+    return embedded_resource(identifier);
+#else
+    // External-asset development builds use the same public patch resources.
+    // Release builds embed these; neither route embeds a retail cartridge.
+    static std::unordered_map<int, std::vector<std::uint8_t>> cache;
+    if (const auto found = cache.find(identifier); found != cache.end()) return found->second;
+    const auto relative = identifier == 130 ? "assets/patches/starfox2-retail-to-source.bps"
+        : identifier == 131 ? "assets/symbols/starfox2.txt"
+        : identifier == 132 ? "assets/patches/starfox2-japan-to-usa.bps" : "";
+    if (!*relative) throw std::runtime_error{"Unknown Star Fox 2 resource"};
+    const auto base = SDL_GetBasePath() ? std::filesystem::path{SDL_GetBasePath()}
+                                     : std::filesystem::current_path();
+    for (const auto& root : {std::filesystem::current_path(), base, base.parent_path().parent_path()}) {
+        if (std::filesystem::is_regular_file(root / relative))
+            return cache.emplace(identifier, read_binary_file(root / relative)).first->second;
+    }
+    throw std::runtime_error{"Star Fox 2 source patch resources were not found"};
+#endif
+}
+
+std::optional<starfox::assets::Starfox2BundlePayload> load_starfox2_companion(
+    const std::filesystem::path& executable_directory) {
+    const auto destination = starfox2_companion_path(executable_directory);
+    for (const auto& requested : runtime_companion_candidates(executable_directory,destination)) {
+        const auto candidate = resolve_companion_case(requested);
+        std::error_code error;
+        if (!std::filesystem::is_regular_file(candidate,error)) continue;
+        try {
+            const auto bytes = read_binary_file(candidate);
+            const auto prepared = starfox::assets::prepare_starfox2_input(bytes, starfox2_resource);
+            auto rom = starfox::assets::decode_starfox2_bundle(prepared.bundle, starfox2_resource);
+            if (!std::getenv("STARFOX_TEST_FRAMES")
+                && (candidate != destination || prepared.bundle != bytes))
+                write_asset_companion(destination, prepared.bundle);
+            return rom;
+        } catch (const std::exception& error) {
+            std::cerr << "Star Fox 2 assets: " << error.what() << '\n';
+        }
+    }
+    return std::nullopt;
+}
+
+bool import_starfox2_companion(const std::filesystem::path& executable_directory,
+    SDL_Renderer* renderer, std::optional<starfox::assets::Starfox2BundlePayload>& rom) {
+    const auto destination = starfox2_companion_path(executable_directory);
+    // A companion may have been copied in while the menu was open.
+    if (auto installed=load_starfox2_companion(executable_directory)) {
+        rom=std::move(installed);
+        return true;
+    }
+    for (;;) {
+        std::filesystem::path selected;
+        try {
+            selected = choose_runtime_input(destination, renderer, true);
+        } catch (const std::exception& error) {
+            // SF2 is optional. Cancel returns to the menu and can be retried
+            // by activating the unavailable experience later.
+            std::cerr << "Star Fox 2 selection: " << error.what() << '\n';
+#if defined(__SWITCH__) || defined(SDL_PLATFORM_VITA) || defined(STARFOX_PS5)
+            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION,"Star Fox 2 setup",error.what(),
+                renderer ? SDL_GetRenderWindow(renderer) : nullptr);
+#endif
+            return false;
+        }
+#if defined(SDL_PLATFORM_IOS)
+        struct Cleanup {
+            std::filesystem::path path;
+            ~Cleanup() { std::error_code ignored; std::filesystem::remove(path,ignored); }
+        } cleanup{selected};
+#endif
+        try {
+            const auto input = read_binary_file(selected);
+            const auto prepared = starfox::assets::prepare_starfox2_input(input, starfox2_resource);
+            auto decoded = starfox::assets::decode_starfox2_bundle(prepared.bundle, starfox2_resource);
+            write_asset_companion(destination, prepared.bundle);
+            rom = std::move(decoded);
+            return true;
+        } catch (const std::exception& error) {
+            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Star Fox 2 asset import",
+                error.what(), renderer ? SDL_GetRenderWindow(renderer) : nullptr);
+#if defined(STARFOX_UWP)
+            // Give the user a chance to replace a malformed upload.
+            return false;
+#endif
+        }
+    }
 }
 
 #if defined(STARFOX_HAS_EMBEDDED_ASSETS)
@@ -1601,52 +1764,7 @@ RuntimeAssetSet load_or_compile_runtime_assets(
         writable_runtime_directory(executable_directory)
             / "Starfox-Assets.BIN";
     const auto manifest = embedded_asset_manifest();
-    auto companion_candidates =
-        std::vector<std::filesystem::path>{companion_path};
-#if defined(__APPLE__) && !defined(SDL_PLATFORM_IOS)
-    // Preserve assets manually installed beside older macOS executables,
-    // then migrate them to the user-writable location above.
-    companion_candidates.emplace_back(executable_directory / "Starfox-Assets.BIN");
-#endif
-#if defined(__SWITCH__)
-    // Keep the documented path plus the first release archive's outer-folder
-    // name as fallbacks for loaders that omit the NRO path from argv[0].
-    companion_candidates.emplace_back(
-        "sdmc:/switch/StarFoxEnhanced/Starfox-Assets.BIN");
-    companion_candidates.emplace_back(
-        "sdmc:/switch/StarFoxEnhanced-switch/Starfox-Assets.BIN");
-#endif
-#if defined(SDL_PLATFORM_VITA)
-    companion_candidates.emplace_back(
-        "ux0:data/StarFoxEnhanced/Starfox-Assets.BIN");
-#endif
-#if defined(STARFOX_PS5)
-    // /data may be readable while the data folder fell back to the sandbox,
-    // and the title folder (/app0) is always readable; a companion found in
-    // either is copied into the writable data folder like any other.
-    companion_candidates.emplace_back("/data/StarFoxEnhanced/Starfox-Assets.BIN");
-    companion_candidates.emplace_back(executable_directory / "Starfox-Assets.BIN");
-#endif
-#if defined(STARFOX_UWP)
-    // Migrate companions provisioned according to the first UWP build's
-    // nested SDL preference path into the now-documented LocalState root.
-    if (char* preference_path =
-            SDL_GetPrefPath("StarFoxEnhanced", "StarFoxEnhanced");
-        preference_path != nullptr) {
-        companion_candidates.emplace_back(
-            std::filesystem::path{preference_path} / "Starfox-Assets.BIN");
-        SDL_free(preference_path);
-    }
-#endif
-#if !defined(STARFOX_UWP)
-    if (const auto* documents = SDL_GetUserFolder(SDL_FOLDER_DOCUMENTS);
-        documents != nullptr && *documents != '\0') {
-        companion_candidates.emplace_back(
-            std::filesystem::path{documents} / "Starfox-Assets.BIN");
-        companion_candidates.emplace_back(std::filesystem::path{documents}
-            / "Star Fox Enhanced" / "Starfox-Assets.BIN");
-    }
-#endif
+    const auto companion_candidates=runtime_companion_candidates(executable_directory,companion_path);
 #if defined(STARFOX_PS5)
     // The console shows no file picker: the error names every place checked.
     std::string checked;
@@ -1937,7 +2055,7 @@ public:
         // window can remain compositor-transparent until its first present.
         SDL_SetRenderDrawColor(renderer_, 0, 0, 0, 255);
         SDL_RenderClear(renderer_);
-        SDL_RenderPresent(renderer_);
+        present_renderer_frame();
         static_cast<void>(SDL_SyncWindow(window_));
     }
 
@@ -2045,7 +2163,7 @@ public:
         SDL_DestroyTexture(smooth_target_texture_);
         SDL_DestroyTexture(fsr1_present_texture_);fsr1_present_texture_=nullptr;d3d11_fsr1_.reset();
         SDL_DestroyTexture(texture_);
-        trace_startup_work("renderer-destroy",[&] {SDL_DestroyRenderer(renderer_);});
+        trace_startup_work("renderer-destroy",[&] {destroy_renderer_pair();});
         if(dlss_) dlss_->validate_gpu_teardown();
         trace_startup_work("window-destroy",[&] {SDL_DestroyWindow(window_);});
         // A blocked GPU destructor must retain its recovery marker.
@@ -2228,6 +2346,7 @@ public:
 #endif
         return SDL_LOGICAL_PRESENTATION_LETTERBOX;
     }
+    void set_sf2_active_picture(bool active) noexcept { sf2_active_picture_=active; }
     [[nodiscard]] std::uint32_t canvas_width(
         starfox::simulation::DisplayMode mode) noexcept {
         const bool fit = mode == starfox::simulation::DisplayMode::fit_screen;
@@ -2309,10 +2428,24 @@ public:
         touch_editor_active_=active;
         touch_editor_selected_=selected;
     }
+    void reset_test_capture() {
+        presentation_capture_frames_=0;
+        stereo_capture_frames_=0;
+    }
     void set_present_pacer(std::function<void()> callback={}) {
         present_pacer_=std::move(callback);present_pacing_ns_=0;
     }
     [[nodiscard]] std::uint64_t present_pacing_ns() const {return present_pacing_ns_;}
+    [[nodiscard]] bool synchronized_present() const {
+        // Offscreen validation waits for GPU completion on every present.
+        // Live renderers can decline the requested swap interval.
+        int interval{};
+        return offscreen_device_owner_ ||
+            (vsync_ && SDL_GetRenderVSync(renderer_,&interval) && interval!=0);
+    }
+    void reset_cpu_present_costs() {cpu_present_costs_.fill(0);cpu_present_paths_=0;}
+    [[nodiscard]] std::array<std::uint64_t,8> cpu_present_costs() const {return cpu_present_costs_;}
+    [[nodiscard]] unsigned cpu_present_paths() const {return cpu_present_paths_;}
     [[nodiscard]] std::array<std::uint64_t,4> scene_submission_cost() const {
         return stereo_scene_ready_?native_stereo_scene_.submission_cost():native_scene_.submission_cost();
     }
@@ -2594,6 +2727,249 @@ public:
         }
         return true;
     }
+    // Prepare only scene/model GPU resources before the source clock starts.
+    bool prewarm_source_scene(std::uint32_t width,std::uint32_t height,
+        unsigned model_scale=0,bool surface_metadata=false,bool bounded_raster=false,bool allocation_envelope=false,
+        bool recovery_paths=false,bool ray_geometry=false,bool ray_materials=false) {
+        if(!native_gpu_enabled())return false;
+        if(model_scale) {
+            // Based on the valid clockwise synthetic triangle in
+            // tools/check_gpu_stereo.cpp. Two faces avoid the single-face
+            // specialization; two draws reach both persistent model slots.
+            static const starfox::assets::Shape quad=[] {
+                starfox::assets::Shape shape;
+                shape.vertices={{-20,-20,0},{20,-20,0},{20,20,0},{-20,20,0}};
+                shape.faces={{-1,0,{0,0,1},{2,1,0}},{-1,0,{0,0,1},{3,2,0}}};
+                shape.colour_words={0x11};return shape;
+            }();
+            const auto* warm_shape=&quad;
+            if(allocation_envelope) {
+                // Loading-only allocation envelope, not cartridge geometry.
+                // A balanced BSP follows packed_bsp_tests' distinct batch/
+                // node/leaf address policy; all leaf faces are unconditional.
+                static const starfox::assets::Shape envelope=[] {
+                    starfox::assets::Shape shape;
+                    for(unsigned i=0;i<80;++i)
+                        shape.vertices.push_back({(i%4U==0 || i%4U==3)?-1664:1664,i%4U<2?-480:480,0});
+                    shape.word_coordinates.assign(80,true);
+                    shape.visibilities.assign(64,{0,1,2});
+                    for(unsigned i=0;i<64;++i) {
+                        starfox::assets::Face face{-1,0,{0,0,1},{3,2,1,0}};
+                        shape.faces.push_back(face);shape.face_batches.push_back({1024U+i,{face}});
+                        // The first battle after the map includes a 68-face
+                        // mesh. Growing its buffers mid-batch also discards
+                        // the backing allocations cycled during loading.
+                        if(i<8) {
+                            if(i==0)face.colour_id=1;
+                            shape.faces.push_back(face);
+                            shape.face_batches.back().faces.push_back(face);
+                        }
+                        shape.bsp_leaves.push_back({64U+i,1024U+i});
+                    }
+                    for(unsigned i=1;i<64;++i)
+                        shape.bsp_nodes.push_back({i,std::uint8_t(i-1U),0,i*2U,i*2U+1U});
+                    shape.bsp_root_address=1;shape.colour_words={0x11,0x4000};
+                    starfox::assets::TextureImage texture;
+                    texture.descriptor=0x4000;texture.u_mask=texture.v_mask=63;
+                    texture.texels.assign(64*64,1);
+                    shape.textures.push_back(std::move(texture));
+                    return shape;
+                }();
+                // At z512/focal128 these word vertices cover the full largest
+                // 800x224 logical viewport, including a small clip margin.
+                // Thus bounded model #2 also reaches full span/bin capacities.
+                warm_shape=&envelope;
+            }
+            starfox::render::RenderSettings settings;
+            settings.render_scale=model_scale;settings.focal_length=starfox::render::starfox2_focal_length;
+            settings.clip_textured_faces=true;
+            starfox::render::RenderPose pose;
+            pose.z=pose.source_depth=512;
+            pose.vanish_x=double(width)/model_scale*.5;pose.vanish_y=double(height)/model_scale*.5;
+            pose.rotation_matrix={32767,0,0,0,32767,0,0,0,32767};pose.use_rotation_matrix=true;
+            pose.source_lighting_matrix=pose.rotation_matrix;pose.use_source_lighting_state=true;
+            pose.continuous_geometry=pose.subpixel_projection=true;
+            pose.force_colour=!allocation_envelope;pose.forced_colour=0x11;
+            starfox::render::GpuModelDraw model{warm_shape,pose,settings,surface_metadata};
+            model.bounded_raster=bounded_raster;
+            // The shadow probe warms the consumer using CPU triangles. Also
+            // exercise the model-to-ray producer while the loading screen is
+            // visible, before a real frame needs its pipeline and buffers.
+            model.ray_geometry=ray_geometry;
+            model.ray_materials=ray_geometry && ray_materials;
+            // SF2 mixes emissive sprite spans with model geometry. Warm
+            // the nonempty raster path too, before the first moving stars.
+            starfox::render::RasterCommands spans;
+            spans.reset(width,height);
+            starfox::render::RasterCommand dot;
+            dot.left=dot.top=0;dot.right=dot.bottom=1;dot.even=dot.odd=0x11;
+            spans.add(dot);
+            starfox::render::GpuRasterDraw stars{&spans,true,true};
+            stars.emissive=true;
+            std::vector<starfox::render::GpuSceneDraw> draws{model,model};
+            // SDL cycles buffers still referenced by the same command list.
+            // Two draws prime the initial slots but never cycle either one.
+            // Alternate small meshes in pairs so neither slot can elide the
+            // transfer via its same-layout snapshot. Keep the probe bounded.
+            // Budget full-frame work across the extra draws. A hard 1 MP
+            // cutoff left 4x widescreen completely cold on the first turn.
+            const auto pixels=std::uint64_t(width)*height;
+            const unsigned warm_pairs=allocation_envelope && pixels
+                ?unsigned(std::min<std::uint64_t>(8,(8U*1024U*1024U)/pixels)):0;
+            if(warm_pairs) {
+                // A single dot primes only the first 128 KiB upload block.
+                // The first shadow crossing has nine raster layers and over
+                // 1,600 spans in one pass. Prime the larger command and bin
+                // buffers before cycling them, so growth cannot discard the
+                // small passes' backing storage during the first live frame.
+                for(unsigned i=1;i<2048;++i) {
+                    dot.top=int(i%height);dot.bottom=dot.top+1;
+                    dot.left=int((i/height*64U)%width);
+                    dot.right=std::min(int(width),dot.left+256);
+                    spans.add(dot);
+                }
+                static const starfox::assets::Shape wedge=[] {
+                    auto shape=quad;
+                    shape.vertices.push_back({0,0,4});
+                    shape.faces.push_back({-1,0,{0,0,1},{2,1,4}});
+                    return shape;
+                }();
+                const unsigned alternating_draws=2*((warm_pairs+1)/2);
+                for(unsigned i=0;i<2*warm_pairs;++i) {
+                    // A span breaks in-place raster ownership, allowing the
+                    // next pair to cycle both producer slots instead of one.
+                    // Follow the pairs with an uninterrupted run like the
+                    // flight meshes that keep the first producer as backdrop.
+                    if(i<alternating_draws && !(i&1U))draws.emplace_back(stars);
+                    model.shape=(i<alternating_draws ? i&2U : i&1U)?&wedge:&quad;
+                    draws.emplace_back(model);
+                }
+                // Keep the same uninterrupted mesh sequence. Bound the
+                // additional raster passes by the existing pixel budget.
+                for(unsigned i=alternating_draws/2;i<warm_pairs;++i)
+                    draws.emplace_back(stars);
+            }
+            draws.emplace_back(stars);
+            // Each producer owns a separate MSAA pack pipeline. Use the
+            // same envelope for both so neither grows its face buffers
+            // during the first animated shot. Warm the retained resolve too.
+            const unsigned samples=allocation_envelope?scene_msaa_samples():0;
+            starfox::render::Palette256 palette{};
+            const starfox::render::GpuScene::MsaaSettings aa{nullptr,samples,palette,true};
+            if(!native_scene_.render_resident(effect_device(),width,height,draws,{},samples?&aa:nullptr)
+                || (samples && !native_scene_.resolve_msaa_palette(palette))
+                || !native_scene_.wait_for_completion())return false;
+        }
+        // Pipeline creation and first-use storage/dispatch can exceed two
+        // presentation intervals on a cold launch. Exercise the resident path
+        // under RENDERING without displaying/downloading synthetic output or
+        // changing Window/temporal history.
+        if(allocation_envelope && model_scale && portable_gpu_ && !recovery_paths) {
+            native_composite_.prewarm_pipeline(effect_device());
+            const bool warm_effects=!std::getenv("STARFOX_DISABLE_GPU_EFFECTS")
+                && !std::getenv("STARFOX_GPU_SAFE_EFFECTS");
+            if(warm_effects)
+                sdl_gpu_effects_.prewarm_pipeline(effect_device());
+            try {
+                starfox::render::Framebuffer frame(width/model_scale,height/model_scale,model_scale);
+                frame.enable_layer_tags(true);frame.begin_write_coverage();
+                // Avoid uniform/vertical-strip upload shortcuts so the first
+                // real PPU image cannot grow its CPU staging storage.
+                if(frame.pixels().size()>1) {
+                    frame.pixels().front()=0x11;frame.pixels().back()=0x12;
+                }
+                starfox::render::Palette256 palette{};palette[0x11]={192,192,192,255};
+                const auto composed=native_composite_.prewarm_resident(native_scene_.resident_output(),
+                    model_scale,frame,{},palette);
+                if(warm_effects && composed.rgba) {
+                    starfox::render::GpuEffectSettings pass;
+                    pass.filter=static_cast<unsigned>(two_d_filter_);
+                    pass.lighting=surface_metadata?rtx_lighting_:0U;
+                    pass.smoothing=model_smoothing_ | (model_scale>1?4U:0U);
+                    pass.bloom_model=bloom_;pass.bloom_world=bloom_2d_;
+                    pass.anti_aliasing=aa_type_==6 || anti_aliasing_==starfox::simulation::AntiAliasingMode::off
+                        ?0U:static_cast<unsigned>(anti_aliasing_)+4U*aa_type_;
+                    sdl_gpu_effects_.prewarm_resident(composed,frame,pass);
+                }
+            } catch(...) {}
+        }
+        bool recovery_warmed=!recovery_paths;
+        // Finite hidden mode4 only: exercise the first CPU recovery consumers
+        // before clocks start. Decline warm/resumed effects so no existing
+        // capture, motion, persistence, phosphor or exposure history is touched.
+        const auto* test_frames=recovery_paths?std::getenv("STARFOX_TEST_FRAMES"):nullptr;
+        const bool recovery_test=test_frames && std::strtoull(test_frames,nullptr,10)>0
+            && std::getenv("STARFOX_TEST_HIDDEN");
+        const bool cold_effects=recovery_test && sdl_gpu_effects_.texture_payload_bytes()==0
+            && (sdl_gpu_effects_.status()=="SDL GPU effects not initialized" || sdl_gpu_effects_.status()=="SDL GPU device released");
+        if(recovery_test && model_scale && portable_gpu_ && cold_effects
+            && std::uint64_t(width)*height*(surface_metadata?20U:4U)<=32U*1024*1024
+            && (two_d_filter_==starfox::render::TwoDFilter::off || two_d_filter_==starfox::render::TwoDFilter::sharp_bilinear)
+            && aa_type_==0 && !taa_enabled() && !dlss_scene_enabled() && !fsr1_enabled() && !motion_blur_requested()
+            && !phosphor_persistence_ && !adaptive_exposure_
+            && !starfox::render::persistence_mode(manipulation_==starfox::render::Effect::off?effect_:manipulation_)
+            && !std::getenv("STARFOX_DISABLE_GPU_EFFECTS") && !std::getenv("STARFOX_GPU_SAFE_EFFECTS")) {
+            bool effects_started=false;
+            try {
+                starfox::render::Framebuffer frame(width/model_scale,height/model_scale,model_scale);
+                frame.enable_layer_tags(true);frame.begin_write_coverage();
+                starfox::render::SurfaceBuffer surfaces(surface_metadata?width:0U,surface_metadata?height:0U);
+                if(native_scene_.readback(frame,surface_metadata?&surfaces:nullptr,true)) {
+                    starfox::render::Palette256 palette{};palette[0x11]={192,192,192,255};
+                    std::vector<std::uint8_t> pixels;starfox::render::expand_rgba(frame,pixels,palette);
+                    const auto apply=[&](starfox::render::GpuEffectSettings pass) {
+                        pass.preserve_persistence=pass.preserve_phosphor=pass.preserve_exposure=true;
+                        effects_started=true;
+                        // No presentation texture: each pass completes its real
+                        // upload, GPU work and readback before locals can die.
+                        return sdl_gpu_effects_.apply(effect_device(),frame,pixels,pass);
+                    };
+                    starfox::render::GpuEffectSettings filter;
+                    filter.filter=static_cast<unsigned>(two_d_filter_);
+                    bool ok=!filter.filter || apply(filter);
+                    starfox::render::GpuEffectSettings lighting;
+                    lighting.lighting=surface_metadata?rtx_lighting_:0U;lighting.surfaces=surface_metadata?&surfaces:nullptr;
+                    if(ok && lighting.lighting)ok=apply(lighting);
+                    starfox::render::GpuEffectSettings style;
+                    style.smoothing=model_smoothing_ | (model_scale>1?4U:0U);
+                    style.bloom_model=bloom_;style.bloom_world=bloom_2d_;
+                    style.anti_aliasing=anti_aliasing_==starfox::simulation::AntiAliasingMode::off?0U:static_cast<unsigned>(anti_aliasing_);
+                    if(ok)ok=apply(style);
+                    recovery_warmed=ok;
+                }
+            } catch(...) {}
+            // A failed optional exercise must not latch SdlGpuEffects::failed.
+            // Eligibility guaranteed this instance had no prior GPU payload.
+            if(!recovery_warmed && effects_started)sdl_gpu_effects_.release_device();
+        }
+        // Clear synthetic output while retaining the warmed allocations and
+        // pipelines. No source, audio, decoder cache or Window history changes.
+        const bool cleared=native_scene_.render_resident(effect_device(),width,height,{})
+            && native_scene_.wait_for_completion();
+        // The plain loading card uses 1x. Prepare the actual output texture
+        // before the gameplay timer starts, using the same logical window
+        // size as present_native even for a scaled canvas.
+        if(cleared && allocation_envelope && model_scale) {
+            window_scale_=model_scale;
+            ensure_dimensions(width,height);
+        }
+        return cleared && recovery_warmed;
+    }
+    // SF2's source PPU still has to resolve window, palette math and OBJ
+    // priority against model coverage. Use the same model pipeline as SF1's
+    // cartridge composition path, without temporal jitter on indexed pixels.
+    bool render_cartridge_models(const starfox::render::GpuSceneRecording& batch,
+        starfox::render::Framebuffer& frame,starfox::render::SurfaceBuffer* surfaces) {
+        if(!native_gpu_enabled()) return false;
+        SDL_FlushRenderer(renderer_);
+        const bool ok=native_scene_.render_resident(effect_device(),frame.stored_width(),
+            frame.stored_height(),batch.draws()) && native_scene_.readback(frame,surfaces,true);
+        if(!ok && !scene_failure_reported_) {
+            std::cerr<<"sf2-geometry: "<<native_scene_.status()<<"; replaying complete frame\n";
+            scene_failure_reported_=true;
+        }
+        return ok;
+    }
     starfox::render::GpuRasterOutput native_output() const {
         return recorded_scene_?native_scene_.resident_output():native_raster_.resident_output();
     }
@@ -2680,7 +3056,7 @@ public:
         auto* device=static_cast<SDL_GPUDevice*>(effect_device());
         if(!sr_platform_ready()) return false;
         int physical_w{},physical_h{};
-        if(!SDL_GetRenderOutputSize(renderer_,&physical_w,&physical_h) || physical_w<2 || physical_h<2) return false;
+        if(!render_output_size(&physical_w,&physical_h) || physical_w<2 || physical_h<2) return false;
         const unsigned width=unsigned(physical_w)&~1U,height=unsigned(physical_h)&~1U;
         if(!sr_input_texture_ || !sr_output_texture_ || sr_output_size_!=std::array<unsigned,2>{width,height}) {
             if(!SDL_FlushRenderer(renderer_) || !SDL_WaitForGPUIdle(device)) return false;
@@ -2704,7 +3080,7 @@ public:
             if(packed && smooth_layer_ready_) packed=SDL_RenderTexture(renderer_,stereo_model_textures_[eye],nullptr,&dst);
             if(packed && bloom_layer_ready_) packed=SDL_RenderTexture(renderer_,stereo_glow_textures_[eye],nullptr,&dst);
         }
-        const bool restored=SDL_SetRenderTarget(renderer_,nullptr);
+        const bool restored=restore_presentation_target();
         if(!packed || !restored || !SDL_FlushRenderer(renderer_)) return false;
         if(sr_settle_frame_) {
             // A panel display-mode/size change must settle through a normal
@@ -2712,7 +3088,7 @@ public:
             sr_settle_frame_=false;
             SDL_SetRenderLogicalPresentation(renderer_,0,0,SDL_LOGICAL_PRESENTATION_DISABLED);
             SDL_SetRenderDrawColor(renderer_,0,0,0,255);SDL_RenderClear(renderer_);
-            pace_present();last_present_succeeded_=SDL_RenderPresent(renderer_);
+            pace_present();last_present_succeeded_=present_renderer_frame();
             return last_present_succeeded_;
         }
         const auto props=SDL_GetGPUDeviceProperties(device);
@@ -2735,7 +3111,7 @@ public:
         SDL_SetRenderDrawColor(renderer_,0,0,0,255);SDL_RenderClear(renderer_);
         const SDL_FRect destination{0,0,float(width),float(height)};
         if(!SDL_RenderTexture(renderer_,sr_output_texture_,nullptr,&destination)) return false;
-        pace_present();last_present_succeeded_=SDL_RenderPresent(renderer_);
+        pace_present();last_present_succeeded_=present_renderer_frame();
         if(!last_present_succeeded_) {sr_platform_failed_=true;sr_recover_renderer_=true;return false;}
         if(!sr_platform_presented_) {
             std::cerr<<"SR Platform native output presented\n";
@@ -2995,7 +3371,7 @@ public:
         unsigned packed_width=packed->width,packed_height=packed->height;
         if(interlaced) {
             int w{},h{};
-            if(!SDL_GetRenderOutputSize(renderer_,&w,&h) || w<=0 || h<=0) return failed("physical output size");
+            if(!render_output_size(&w,&h) || w<=0 || h<=0) return failed("physical output size");
             packed_width=unsigned(w);packed_height=unsigned(h);
         }
         if(overlay) for(unsigned eye=0;eye<2;++eye) {
@@ -3006,7 +3382,7 @@ public:
                 && SDL_RenderTexture(renderer_,stereo_eye_textures_[eye],nullptr,nullptr);
             if(ok && smooth_layer_ready_) ok=SDL_RenderTexture(renderer_,stereo_model_textures_[eye],nullptr,nullptr);
             if(ok && bloom_layer_ready_) ok=SDL_RenderTexture(renderer_,stereo_glow_textures_[eye],nullptr,nullptr);
-            SDL_SetRenderTarget(renderer_,nullptr);
+            restore_presentation_target();
             if(!ok) return failed("eye composite");
         }
         if(!stereo_packed_texture_ || stereo_packed_width_!=packed_width || stereo_packed_height_!=packed_height) {
@@ -3037,7 +3413,7 @@ public:
             if(ready && smooth_layer_ready_) ready=SDL_RenderTexture(renderer_,stereo_model_textures_[eye],nullptr,&destination);
             if(ready && bloom_layer_ready_) ready=SDL_RenderTexture(renderer_,stereo_glow_textures_[eye],nullptr,&destination);
         }
-        const bool restored=SDL_SetRenderTarget(renderer_,nullptr);
+        const bool restored=restore_presentation_target();
         if(!ready || !restored) return false;
         if(const auto* path=std::getenv("STARFOX_CAPTURE_PRESENTATION_PATH")) {
             if(const auto* frames=std::getenv("STARFOX_TEST_FRAMES")) {
@@ -3046,7 +3422,7 @@ public:
                 if(final_capture || capture_sequence) {
                     if(!SDL_SetRenderTarget(renderer_,stereo_packed_texture_)) return false;
                     auto* capture=SDL_RenderReadPixels(renderer_,nullptr);
-                    SDL_SetRenderTarget(renderer_,nullptr);
+                    restore_presentation_target();
                     if(!capture) return false;
                     bool saved=true;
                     if(capture_sequence) {
@@ -3072,7 +3448,7 @@ public:
         SDL_SetRenderDrawColor(renderer_,0,0,0,255);SDL_RenderClear(renderer_);
         if(!SDL_RenderTexture(renderer_,stereo_packed_texture_,nullptr,nullptr)) return false;
         pace_present();
-        last_present_succeeded_=SDL_RenderPresent(renderer_);
+        last_present_succeeded_=present_renderer_frame();
         if(dlss_ && !dlss_->complete_presentation(last_present_succeeded_)) last_present_succeeded_=false;
         if(!last_present_succeeded_) return failed("display presentation");
         transaction.presented=true;
@@ -3207,6 +3583,56 @@ public:
         if(native_metal_shadow_selected_) return metal_hardware_rt_.shadow_output();
 #endif
         return native_shadow_selected_?native_dxr_shadows_.output():resident_shadows_.output();
+    }
+    bool read_shadow_mask(std::vector<std::uint8_t>& mask) {
+        bool native_output=false;
+#if defined(__linux__)
+        native_output=native_vulkan_shadow_selected_;
+#endif
+#if defined(__APPLE__)
+        native_output=native_metal_shadow_selected_;
+#endif
+        if(!native_output)
+            return native_shadow_selected_?native_dxr_shadows_.readback(mask):resident_shadows_.readback(mask);
+#if defined(STARFOX_SDL_GPU_EFFECTS)
+        // Native Metal/Vulkan producers already submit their handoff on this
+        // SDL queue. A following copy/fence downloads the canonical buffer so
+        // SF2 can restrict receivers to its verified model surface coverage.
+        const auto output=shadow_output();
+        if(!output.device || !output.buffer || !output.width || !output.height) return false;
+        const auto row=output.packed_row_bytes?std::uint64_t(output.packed_row_bytes):std::uint64_t(output.width)*4U;
+        const auto size=row*output.height;
+        if(row<output.width || size>UINT32_MAX) return false;
+        auto* device=static_cast<SDL_GPUDevice*>(output.device);
+        SDL_GPUTransferBufferCreateInfo info{};
+        info.usage=SDL_GPU_TRANSFERBUFFERUSAGE_DOWNLOAD;info.size=static_cast<Uint32>(size);
+        auto* transfer=SDL_CreateGPUTransferBuffer(device,&info);
+        if(!transfer) return false;
+        struct ReleaseTransfer {
+            SDL_GPUDevice* device;SDL_GPUTransferBuffer* buffer;
+            ~ReleaseTransfer(){SDL_ReleaseGPUTransferBuffer(device,buffer);}
+        } release{device,transfer};
+        auto* command=SDL_AcquireGPUCommandBuffer(device);
+        if(!command) return false;
+        auto* copy=SDL_BeginGPUCopyPass(command);
+        if(!copy) {SDL_CancelGPUCommandBuffer(command);return false;}
+        SDL_GPUBufferRegion source{static_cast<SDL_GPUBuffer*>(output.buffer),0,static_cast<Uint32>(size)};
+        SDL_GPUTransferBufferLocation destination{transfer,0};
+        SDL_DownloadFromGPUBuffer(copy,&source,&destination);SDL_EndGPUCopyPass(copy);
+        auto* fence=SDL_SubmitGPUCommandBufferAndAcquireFence(command);
+        if(!fence) return false;
+        const bool complete=SDL_WaitForGPUFences(device,true,&fence,1);
+        SDL_ReleaseGPUFence(device,fence);
+        if(!complete) return false;
+        const auto* values=static_cast<const std::uint8_t*>(SDL_MapGPUTransferBuffer(device,transfer,false));
+        if(!values) return false;
+        mask.resize(std::size_t(output.width)*output.height);
+        for(unsigned y=0;y<output.height;++y) for(unsigned x=0;x<output.width;++x)
+            mask[std::size_t(y)*output.width+x]=values[std::size_t(y)*row+x*(output.packed_row_bytes?1U:4U)];
+        SDL_UnmapGPUTransferBuffer(device,transfer);return true;
+#else
+        (void)mask;return false;
+#endif
     }
     bool submit_reflections(starfox::render::shadows::Camera camera,
         std::span<const starfox::render::Rgba8> palette,unsigned eye=2,
@@ -3477,7 +3903,7 @@ public:
         if(use_msaa) {
             // Recolor retained sample identities; geometry and ray metadata
             // remain from the original submission, without a second model pass.
-            if(native_scene_.resolve_msaa_palette(palette))
+            if(native_scene_.resolve_msaa_palette(palette,effects.model_colour_math,frame.draw_scale()))
                 source=native_scene_.resident_output();
             else if(!msaa_failure_reported_) {
                 std::cerr<<"MSAA scene fallback: "<<native_scene_.status()<<'\n';msaa_failure_reported_=true;
@@ -3694,7 +4120,8 @@ public:
             ?compositor.compose_with_cpu_inputs(stereo_composites_[0],source,source_scale,layer,
                 has_late?&late_output:nullptr,effects.background?&background_output:nullptr,false,composite_mapping)
             :compositor.compose(source,source_scale,frame,frame.write_coverage(),layer,palette,
-                has_late?&late_output:nullptr,effects.background?&background_output:nullptr,{},false,composite_mapping));
+                has_late?&late_output:nullptr,effects.background?&background_output:nullptr,{},false,composite_mapping,
+                {},source.msaa_color?std::span<const std::uint32_t>{}:effects.model_colour_math));
         if(composition_succeeded) {
             if(shared_cpu && std::getenv("STARFOX_TRACE_GPU")) std::cerr<<"stereo-cpu-inputs: shared right eye\n";
             const auto composed_at=trace_native_cost?std::chrono::steady_clock::now():native_begin;
@@ -3917,15 +4344,41 @@ public:
                     if(!projection) projection=draw;
                     else if(draw->pose.vanish_x!=projection->pose.vanish_x || draw->pose.vanish_y!=projection->pose.vanish_y || draw->settings.focal_length!=projection->settings.focal_length) consistent=false;
                 }
-                auto world=*effects.temporal_background;world.end_write_coverage();
-                std::vector<std::uint8_t> world_coverage(frame.pixels().size());
-                for(std::size_t i=0;i<world_coverage.size();++i) if(frame.write_coverage()[i] && frame.layer_tags()[i]!=1) {
-                    world.pixels()[i]=frame.pixels()[i];world.layer_tags()[i]=frame.layer_tags()[i];world_coverage[i]=1;
+                // Resident SF2 repeats each indexed PPU sample over a whole scale
+                // block. Upload it once for the separate DLSS world pass. Only
+                // resized model rasters use output coordinates for subpixel
+                // sampling, so keep the expanded grid for all other paths.
+                const auto scale=frame.draw_scale();
+                const bool compact=effects.temporal_background==&frame && scale>1
+                    && separate_dlss_artwork && !has_late && !effects.background
+                    && temporal_source_reference_[0] && (source.width!=temporal_source_reference_[0]
+                        || source.height!=temporal_source_reference_[1]);
+                auto world=compact?starfox::render::Framebuffer(frame.width(),frame.height()):*effects.temporal_background;
+                world.end_write_coverage();
+                std::vector<std::uint8_t> world_coverage(world.pixels().size());
+                auto world_jitter=layer_jitter;
+                if(compact) {
+                    world.enable_layer_tags(true);
+                    for(auto& component:world_jitter) component/=scale;
+                    std::size_t dest=0;
+                    for(std::uint32_t y=0;y<frame.stored_height();y+=scale) {
+                        const auto end=std::size_t(y+1)*frame.stored_width();
+                        for(auto src=end-frame.stored_width();src<end;src+=scale,++dest) {
+                            world.pixels()[dest]=frame.pixels()[src];
+                            world.layer_tags()[dest]=frame.layer_tags()[src];
+                            world_coverage[dest]=frame.write_coverage()[src] && frame.layer_tags()[src]!=1;
+                        }
+                    }
+                } else {
+                    for(std::size_t i=0;i<world_coverage.size();++i) if(frame.write_coverage()[i] && frame.layer_tags()[i]!=1) {
+                        world.pixels()[i]=frame.pixels()[i];world.layer_tags()[i]=frame.layer_tags()[i];world_coverage[i]=1;
+                    }
                 }
                 const bool world_ready=projection && consistent && temporal_artwork_ready && temporal_composite_.compose(source,source_scale,world,world_coverage,layer,palette,
                     has_late?(separate_dlss_artwork?&temporal_late_output:&late_output):nullptr,
                     effects.background?(separate_dlss_artwork?&temporal_background_output:&background_output):nullptr,{},true,
-                    temporal_source_reference_[0]?std::array<std::uint32_t,4>{temporal_source_reference_[0],temporal_source_reference_[1],temporal_render_extent_[0],temporal_render_extent_[1]}:std::array<std::uint32_t,4>{},layer_jitter);
+                    temporal_source_reference_[0]?std::array<std::uint32_t,4>{temporal_source_reference_[0],temporal_source_reference_[1],temporal_render_extent_[0],temporal_render_extent_[1]}:std::array<std::uint32_t,4>{},world_jitter,
+                    effects.model_colour_math);
                 if(world_ready) if(const auto* path=std::getenv("STARFOX_TEST_DLSS_WORLD_CAPTURE")) {
                     const auto* frames=std::getenv("STARFOX_TEST_FRAMES");
                     if(frames && temporal_serial_==std::strtoull(frames,nullptr,10)) {
@@ -4142,6 +4595,12 @@ public:
                             auto underlay=underlay_input;underlay.rgba=appearance.presentation_texture;
                             auto blur=starfox::render::motion_blur_preset(motion_blur_quality_?motion_blur_quality_:2,frame.draw_scale());
                             blur.interval_seconds=motion_timeline_.interval(persistence_seconds_,temporal_serial_,temporal_epoch_,temporal_paused_);
+                            // A cut or an all-span batch can have a valid clock but no
+                            // matching meshes. Use the identity exposure for that frame.
+                            // Sending missing guides to the effects backend would latch
+                            // its device failure flag and force readback on later frames.
+                            const auto guides=taa_resolved?temporal_composite_.output():temporal_composite;
+                            if(!guides.geometry_depth || !guides.motion)blur.interval_seconds=0;
                             blur.paused=temporal_paused_;
                             settings.motion_blur=starfox::render::GpuEffectSettings::MotionBlurPass{underlay,blur,blur.interval_seconds>0};
                             if(exposure_particles.active()) {
@@ -4161,7 +4620,7 @@ public:
                                 // underlay and sample the TAA world's geometry
                                 // at the same coordinates as its colour resolve.
                                 settings.motion_blur->guide_jitter=temporal_raster_jitter_;
-                                settings.motion_blur->guide_source=temporal_composite_.output();
+                                settings.motion_blur->guide_source=guides;
                             }
                             ready=true;
                         }
@@ -4395,6 +4854,7 @@ public:
     // pipelines. Keep this native-sized blit separate from their saved options.
     void present_plain_ui(const starfox::render::Framebuffer& frame,
         std::span<const starfox::render::Rgba8> palette,bool touch=false,bool diagnostics=true) {
+        window_scale_=frame.draw_scale();
         ensure_dimensions(frame.stored_width(),frame.stored_height());
         gpu_frame_pending_=false;camera_response_presented_=false;
         smooth_layer_ready_=bloom_layer_ready_=false;
@@ -4429,6 +4889,22 @@ public:
         std::span<const starfox::render::Rgba8> palette,
         const starfox::simulation::CircleEffectState& circle,
         const PresentationEffects& incoming_effects = {}, bool world_only_pass = false) {
+        static const bool trace_cpu_present=std::getenv("STARFOX_TEST_FRAMES")
+            && std::getenv("STARFOX_TRACE_CPU_PRESENT_COST");
+        struct CpuPresentTimer {
+            std::array<std::uint64_t,8>& stages;
+            bool active;
+            unsigned phase{};
+            std::chrono::steady_clock::time_point last;
+            void next(unsigned stage) {
+                if(!active)return;
+                const auto now=std::chrono::steady_clock::now();
+                stages[phase]+=std::chrono::duration_cast<std::chrono::nanoseconds>(now-last).count();
+                last=now;phase=stage;
+            }
+            ~CpuPresentTimer(){next(phase);}
+        } cpu_cost{cpu_present_costs_,trace_cpu_present && !world_only_pass,0,
+            trace_cpu_present?std::chrono::steady_clock::now():std::chrono::steady_clock::time_point{}};
 #if defined(__ANDROID__)
         static const bool trace_present = std::getenv("STARFOX_PROFILE_PRESENT") != nullptr;
         static std::array<std::uint64_t,4> present_stage_ns{};
@@ -4492,8 +4968,13 @@ public:
         camera_response_presented_=false;
         ensure_dimensions(
             framebuffer.stored_width(), framebuffer.stored_height());
-        starfox::render::expand_rgba(
+        if (!effects.source_rgba.empty()) {
+            if (effects.source_rgba.size() != std::size_t(framebuffer.stored_width()) * framebuffer.stored_height() * 4U)
+                throw std::invalid_argument{"Native RGBA presentation size mismatch"};
+            rgba_.assign(effects.source_rgba.begin(), effects.source_rgba.end());
+        } else starfox::render::expand_rgba(
             framebuffer, rgba_, palette, presentation_workers_);
+        cpu_cost.next(1);
 #if defined(__ANDROID__)
         profile_stage(0U);
 #endif
@@ -4512,19 +4993,43 @@ public:
         }();
         starfox::render::GpuEffectSettings filter_gpu;
         filter_gpu.filter=static_cast<unsigned>(two_d_filter_);filter_gpu.highlight_filter=highlight_filtered;
-        if (!apply_gpu_effects(framebuffer,filter_gpu))
-            starfox::render::apply_two_d_filter(
-                two_d_filter_, framebuffer, palette, rgba_, pixel_filter_scratch_,
-                presentation_workers_, highlight_filtered);
+        const bool has_model_surfaces=effects.model_surfaces && !effects.model_surfaces->empty();
+        const auto surface_lighting=has_model_surfaces?rtx_lighting_:0U;
+        // These frames already contain final cartridge colours. With no
+        // intervening colour producer/consumer, the identical RGBA8 filter
+        // stages can run first in the final style submission, avoiding their
+        // otherwise mandatory GPU download and subsequent upload.
+        const bool deferred_filter=portable_gpu_ && renderer_mode_==starfox::simulation::RendererMode::gpu
+            && two_d_filter_==starfox::render::TwoDFilter::sharp_bilinear
+            && !effects.source_rgba.empty() && !world_only_pass && !software_camera && !has_model_surfaces
+            && !std::getenv("STARFOX_DISABLE_GPU_EFFECTS") && !std::getenv("STARFOX_GPU_SAFE_EFFECTS")
+            && !(std::getenv("STARFOX_TEST_FRAMES") && std::getenv("STARFOX_TEST_SEPARATE_CPU_PRESENT_FILTER"))
+            && !effects.overlay && !effects.text_overlay && !effects.isolated_overlays[0] && !effects.isolated_overlays[1]
+            && !effects.host_overlay && !effects.confirmation_overlay && !effects.setup_overlay
+            && !effects.environment.active() && !effects.hdr_effect && !effects.chromatic_aberration
+            && !effects.shadow_mask && !effects.resident_shadow.buffer && !effects.resident_reflection.buffer
+            && !effects.software_reflection_scene && !circle.active && !effects.colour_math.active
+            && !effects.background_fixed_white_subtract && !effects.planet.isolate_fade && !effects.planet.level_fade
+            && !effects.wipe.active && !effects.camera_response && !effects.camera_world
+            && !effects.fog_scene && !effects.fog_gpu.buffer && !effects.late_cartridge && !effects.background && !effects.late_dust;
+        const auto apply_initial_filter=[&] {
+            const bool filtered_on_gpu=apply_gpu_effects(framebuffer,filter_gpu);
+            if(trace_cpu_present && filtered_on_gpu)cpu_present_paths_|=1U;
+            if(!filtered_on_gpu)
+                starfox::render::apply_two_d_filter(two_d_filter_,framebuffer,palette,rgba_,pixel_filter_scratch_,
+                    presentation_workers_,highlight_filtered,!effects.source_rgba.empty());
+        };
+        if(!deferred_filter)apply_initial_filter();
+        cpu_cost.next(2);
         const bool light_before_overlays=effects.overlay || effects.text_overlay;
         if(effects.software_reflection_scene && effects.model_surfaces) {
             starfox::render::apply_software_reflections(*effects.software_reflection_scene,
                 *effects.model_surfaces,framebuffer,effects.software_reflection_background,
                 palette,rgba_,effects.software_reflection_settings,&presentation_workers_);
         }
-        if(light_before_overlays && rtx_lighting_) {
+        if(light_before_overlays && surface_lighting) {
             starfox::render::GpuEffectSettings lighting;
-            lighting.lighting=rtx_lighting_;lighting.surfaces=effects.model_surfaces;
+            lighting.lighting=surface_lighting;lighting.surfaces=effects.model_surfaces;
             lighting.surface_x=effects.model_surface_x;lighting.surface_y=effects.model_surface_y;
             if(!apply_gpu_effects(framebuffer,lighting)) apply_rtx_lighting(framebuffer,effects);
         }
@@ -4954,7 +5459,7 @@ public:
         smooth_layer_ready_ = false;
         starfox::render::GpuEffectSettings early_gpu;
         early_gpu.hdr=effects.hdr_effect; early_gpu.chromatic=effects.chromatic_aberration;
-        early_gpu.lighting=light_before_overlays?0:rtx_lighting_; early_gpu.surfaces=effects.model_surfaces;
+        early_gpu.lighting=light_before_overlays?0:surface_lighting; early_gpu.surfaces=effects.model_surfaces;
         early_gpu.surface_x=effects.model_surface_x;early_gpu.surface_y=effects.model_surface_y;
         early_gpu.resident_reflection=effects.resident_reflection;
         early_gpu.reflection_intensity=effects.reflection_intensity;
@@ -4967,7 +5472,10 @@ public:
             early_gpu.shadow_width=effects.shadow_width;early_gpu.shadow_height=effects.shadow_height;
             early_gpu.shadow_offset_y=effects.shadow_offset_y;
         }
+        cpu_cost.next(3);
         const bool early_on_gpu=apply_gpu_effects(framebuffer,early_gpu);
+        if(trace_cpu_present && early_on_gpu)cpu_present_paths_|=2U;
+        cpu_cost.next(4);
         if (!early_on_gpu) {
             if (rtx_lighting_ && !light_before_overlays) apply_rtx_lighting(framebuffer,effects);
             starfox::render::apply_hdr_effect(framebuffer,rgba_,effects.hdr_effect,&presentation_workers_);
@@ -5109,7 +5617,9 @@ public:
                 }
             }
         }
+        cpu_cost.next(5);
         starfox::render::GpuEffectSettings style_gpu;
+        if(deferred_filter) {style_gpu.filter=filter_gpu.filter;style_gpu.highlight_filter=highlight_filtered;}
 #if defined(__ANDROID__)
         profile_stage(1U);
 #endif
@@ -5198,6 +5708,8 @@ public:
             if(style_gpu.presentation_texture && (!bloom_layer_ready_ || style_gpu.presentation_glow_texture)
                 && (!has_model_layer || style_gpu.presentation_model_texture)
                 && apply_gpu_effects(framebuffer,style_gpu)) {
+                if(trace_cpu_present)cpu_present_paths_|=4U|(deferred_filter?16U:0U);
+                cpu_cost.next(6);
 #if defined(__ANDROID__)
                 profile_stage(2U);
 #endif
@@ -5207,6 +5719,7 @@ public:
                     std::cerr<<"gpu-presentation: direct "<<(portable_gpu_?"SDL GPU":"D3D11")<<"; bloom="<<bloom_layer_ready_
                         <<" model-layer="<<has_model_layer<<'\n';gpu_direct_reported_=true;
                 }
+                cpu_cost.next(7);
                 present_rgba_pixels(framebuffer.stored_width(),framebuffer.stored_height(),rgba_,true,effects.touch_controls);
 #if defined(__ANDROID__)
                 profile_stage(3U);profile_finish();
@@ -5220,7 +5733,15 @@ public:
             // once in the uploaded style pass and then a second time below.
             style_gpu.setup_overlay.reset();style_gpu.touch_controls=false;
         }
-        if (!apply_gpu_effects(framebuffer,style_gpu)) {
+        if(deferred_filter) {
+            // A failed/unavailable direct submission leaves rgba_ as its raw
+            // input. Restore the original separate filter before every legacy
+            // style/CPU fallback, and do not apply that filter a second time.
+            apply_initial_filter();style_gpu.filter=0;style_gpu.highlight_filter=false;
+        }
+        const bool styled_on_gpu=apply_gpu_effects(framebuffer,style_gpu);
+        if(trace_cpu_present && styled_on_gpu)cpu_present_paths_|=8U;
+        if (!styled_on_gpu) {
             if (!gpu_safe_effects) {
             if (!environment_before_early_effects) starfox::render::apply_environment(effects.environment,framebuffer,rgba_,&presentation_workers_);
             apply_cpu_style();
@@ -5245,6 +5766,7 @@ public:
 #if defined(__ANDROID__)
         profile_stage(2U);
 #endif
+        cpu_cost.next(6);
         // Bloom and other screen-space passes can spread light from the open
         // band into black shutter pixels. Restore the authored hard edge after
         // those passes, before independent host overlays are painted.
@@ -5325,6 +5847,7 @@ public:
             if(applied) {
                 paint_setup_overlay();
                 bloom_layer_ready_=false;smooth_layer_ready_=false;
+                cpu_cost.next(7);
                 present_rgba_pixels(framebuffer.stored_width(),framebuffer.stored_height(),rgba_,false,effects.touch_controls);
                 return;
             }
@@ -5339,6 +5862,7 @@ public:
             prepare_1440p_model_layer(framebuffer, effects);
             if (bloom_layer_ready_) rgba_.swap(bloom_base_rgba_);
         }
+        cpu_cost.next(7);
         present_rgba_pixels(
             framebuffer.stored_width(), framebuffer.stored_height(), rgba_,false,effects.touch_controls);
 #if defined(__ANDROID__)
@@ -5434,7 +5958,7 @@ public:
         }
         if (vsync_ != vsync) {
             vsync_ = vsync;
-            static_cast<void>(SDL_SetRenderVSync(renderer_, vsync_ ? 1 : 0));
+            static_cast<void>(SDL_SetRenderVSync(renderer_, offscreen_device_owner_ ? 0 : vsync_ ? 1 : 0));
         }
     }
 
@@ -5546,6 +6070,67 @@ public:
     }
 
 private:
+    bool present_renderer_frame() {
+        const bool presented=SDL_RenderPresent(renderer_);
+#if defined(STARFOX_SDL_GPU_EFFECTS)
+        if(offscreen_device_owner_) {
+            // Submit the same renderer/effect work, then require actual GPU
+            // completion without acquiring a swapchain or downloading pixels.
+            return SDL_WaitForGPUIdle(static_cast<SDL_GPUDevice*>(effect_device())) && presented;
+        }
+#endif
+        return presented;
+    }
+    bool restore_presentation_target() {
+        return SDL_SetRenderTarget(renderer_,offscreen_present_target_);
+    }
+    bool render_output_size(int* width,int* height) const {
+        return offscreen_device_owner_?SDL_GetWindowSizeInPixels(window_,width,height)
+            :SDL_GetRenderOutputSize(renderer_,width,height);
+    }
+    void ensure_offscreen_present_target() {
+        if(!offscreen_device_owner_)return;
+        int width{},height{};
+        if(!SDL_GetWindowSizeInPixels(window_,&width,&height) || width<=0 || height<=0)
+            throw std::runtime_error("Invalid offscreen presentation drawable extent");
+        if(offscreen_present_size_==std::array<int,2>{width,height})return;
+        int logical_width{},logical_height{};SDL_RendererLogicalPresentation mode{};
+        SDL_GetRenderLogicalPresentation(renderer_,&logical_width,&logical_height,&mode);
+        if(offscreen_present_target_ && !present_renderer_frame())throw std::runtime_error(SDL_GetError());
+        SDL_DestroyTexture(offscreen_present_target_);offscreen_present_target_=nullptr;
+        offscreen_present_target_=SDL_CreateTexture(renderer_,SDL_PIXELFORMAT_RGBA32,
+            SDL_TEXTUREACCESS_TARGET,width,height);
+        if(!offscreen_present_target_ || !restore_presentation_target()
+            || !SDL_SetRenderLogicalPresentation(renderer_,logical_width,logical_height,mode))
+            throw std::runtime_error(SDL_GetError());
+        offscreen_present_size_={width,height};
+    }
+    void install_offscreen_presenter() {
+#if defined(STARFOX_SDL_GPU_EFFECTS)
+        const auto* requested=std::getenv("STARFOX_TEST_OFFSCREEN_PRESENT");
+        if(!requested || std::string_view(requested)!="1" || !std::getenv("STARFOX_TEST_FRAMES")
+            || !std::getenv("STARFOX_TEST_HIDDEN"))return;
+        if(!portable_gpu_)throw std::runtime_error("Offscreen presentation requires the SDL GPU renderer");
+        auto* device=static_cast<SDL_GPUDevice*>(effect_device());
+        auto* offscreen=SDL_CreateGPURenderer(device,nullptr);
+        if(!offscreen)throw std::runtime_error(SDL_GetError());
+        // The original hidden-window renderer retains device ownership. The
+        // replacement borrows it, and every subsequent SDL texture belongs to
+        // the windowless renderer. Destroy this borrower before its owner.
+        offscreen_device_owner_=renderer_;renderer_=offscreen;
+        if(!SDL_SetRenderVSync(renderer_,0))throw std::runtime_error(SDL_GetError());
+        ensure_offscreen_present_target();
+        std::cerr<<"test-offscreen-present: actual GPU work, no swapchain; drawable="
+            <<offscreen_present_size_[0]<<'x'<<offscreen_present_size_[1]<<'\n';
+#endif
+    }
+    void destroy_renderer_pair() {
+        SDL_DestroyTexture(offscreen_present_target_);offscreen_present_target_=nullptr;
+        offscreen_present_size_={};
+        SDL_DestroyRenderer(renderer_);renderer_=nullptr;
+        if(offscreen_device_owner_)SDL_DestroyRenderer(offscreen_device_owner_);
+        offscreen_device_owner_=nullptr;
+    }
     void* effect_texture(SDL_Texture* texture) const {
         return SDL_GetPointerProperty(SDL_GetTextureProperties(texture),portable_gpu_
             ? SDL_PROP_TEXTURE_GPU_TEXTURE_POINTER:SDL_PROP_TEXTURE_D3D11_TEXTURE_POINTER,nullptr);
@@ -5564,13 +6149,22 @@ private:
         pass_settings.preserve_exposure=adaptive_exposure_!=0 && !settings.exposure;
         pass_settings.preserve_persistence=starfox::render::persistence_mode(manipulation_==starfox::render::Effect::off?effect_:manipulation_)!=0;
         const bool trace_pass_cost=std::getenv("STARFOX_TRACE_GPU_PASS_COST")!=nullptr;
-        const auto pass_begin=trace_pass_cost?std::chrono::steady_clock::now():std::chrono::steady_clock::time_point{};
+        const bool trace_recovery=trace_sf2_recovery_enabled();
+        const bool measure_pass=trace_pass_cost || trace_recovery;
+        const auto pass_begin=measure_pass?std::chrono::steady_clock::now():std::chrono::steady_clock::time_point{};
         SDL_FlushRenderer(renderer_);
-        const auto flushed=trace_pass_cost?std::chrono::steady_clock::now():pass_begin;
+        const auto flushed=measure_pass?std::chrono::steady_clock::now():pass_begin;
         const bool ok=portable_gpu_?sdl_gpu_effects_.apply(effect_device(),frame,pixels,pass_settings)
             :gpu_effects_.apply(effect_device(),frame,pixels,settings);
+        const auto done=measure_pass?std::chrono::steady_clock::now():pass_begin;
+        if(trace_recovery) {
+            const auto us=[](auto a,auto b){return std::uint64_t(std::chrono::duration_cast<std::chrono::microseconds>(b-a).count());};
+            auto& trace=sf2_recovery_gpu_trace();
+            trace.add({trace.source_slice,frame.stored_width(),frame.stored_height(),settings.filter,settings.lighting,
+                settings.presentation_texture!=nullptr,settings.surfaces && !settings.surfaces->empty(),ok,
+                us(pass_begin,flushed),us(flushed,done)});
+        }
         if(trace_pass_cost) {
-            const auto done=std::chrono::steady_clock::now();
             const auto us=[](auto a,auto b){return std::chrono::duration_cast<std::chrono::microseconds>(b-a).count();};
             if(std::uint64_t(us(pass_begin,done))>=gpu_pass_cost_threshold_us())
                 std::cerr<<"gpu-pass-cost-us flush="<<us(pass_begin,flushed)
@@ -5651,8 +6245,7 @@ private:
         SDL_DestroyTexture(texture_);
         SDL_DestroyTexture(bloom_texture_);
         bloom_texture_ = nullptr;
-        SDL_DestroyRenderer(renderer_);
-        renderer_ = nullptr;
+        destroy_renderer_pair();
         if(dlss_ && mode == starfox::simulation::RendererMode::gpu) dlss_->restart();
         smooth_model_texture_ = nullptr;
         smooth_target_texture_ = nullptr;
@@ -5825,8 +6418,9 @@ private:
         }
         renderer_mode_ = mode;
         if(mode==starfox::simulation::RendererMode::gpu) sr_backend_request_.renderer_created();
-        if(dlss_) dlss_->bind(renderer_);
         portable_gpu_=SDL_GetPointerProperty(SDL_GetRendererProperties(renderer_),SDL_PROP_RENDERER_GPU_DEVICE_POINTER,nullptr)!=nullptr;
+        install_offscreen_presenter();
+        if(dlss_) dlss_->bind(renderer_);
         if(std::getenv("STARFOX_TEST_FRAMES")) {
             std::cerr<<"renderer-picker: requested="<<starfox::render::renderer_backend_names[unsigned(renderer_backend_)]
                 <<" mode="<<(mode==starfox::simulation::RendererMode::gpu?"GPU":"SOFTWARE")
@@ -5891,7 +6485,7 @@ private:
 #endif
         // Presentation has its own exact schedule. Following an arbitrary
         // desktop refresh is opt-in through the saved VSYNC menu choice.
-        static_cast<void>(trace_startup_work("renderer-vsync",[&] {return SDL_SetRenderVSync(renderer_, vsync_ ? 1 : 0);}));
+        static_cast<void>(trace_startup_work("renderer-vsync",[&] {return SDL_SetRenderVSync(renderer_, offscreen_device_owner_ ? 0 : vsync_ ? 1 : 0);}));
         if (!SDL_SetRenderLogicalPresentation(renderer_,
                 static_cast<int>(starfox::render::presentation_width(texture_width_,texture_height_)),
                 static_cast<int>(texture_height_),
@@ -5917,7 +6511,7 @@ private:
                 std::string{"SDL_RenderClear after renderer switch: "}
                 + SDL_GetError()};
         }
-        trace_startup_work("renderer-black-present",[&] {return SDL_RenderPresent(renderer_);});
+        trace_startup_work("renderer-black-present",[&] {return present_renderer_frame();});
         static_cast<void>(trace_startup_work("renderer-window-sync",[&] {return SDL_SyncWindow(window_);}));
         smooth_layer_ready_ = false;
         if(mode==starfox::simulation::RendererMode::software && gpu_launch_guard_)
@@ -6143,30 +6737,9 @@ private:
         std::int32_t x,
         std::int32_t y) noexcept {
         if (effects.model_surfaces == nullptr) return nullptr;
-        const auto local_x = x - effects.model_surface_x;
-        const auto local_y = y - effects.model_surface_y;
-        if (local_x < 0 || local_y < 0
-            || local_x >= static_cast<std::int32_t>(
-                effects.model_surfaces->width())
-            || local_y >= static_cast<std::int32_t>(
-                effects.model_surfaces->height())
-            || x < 0 || y < 0
-            || x >= static_cast<std::int32_t>(framebuffer.stored_width())
-            || y >= static_cast<std::int32_t>(framebuffer.stored_height())) {
-            return nullptr;
-        }
-        const auto& sample = effects.model_surfaces->get(
-            static_cast<std::uint32_t>(local_x),
-            static_cast<std::uint32_t>(local_y));
-        // A later particle, HUD element, or cartridge layer may cover the
-        // polygon. Only shade the surface if its indexed colour still owns the
-        // final composite pixel.
-        if (!sample.valid || framebuffer.get_stored(
-                static_cast<std::uint32_t>(x),
-                static_cast<std::uint32_t>(y)) != sample.palette_index) {
-            return nullptr;
-        }
-        return &sample;
+        return starfox::render::visible_model_surface_at(framebuffer,
+            *effects.model_surfaces, x, y,
+            effects.model_surface_x, effects.model_surface_y);
     }
 
     void capture_effect_source_region(
@@ -6589,6 +7162,7 @@ private:
     void present_rgba_pixels(std::uint32_t width, std::uint32_t height,
         std::span<const std::uint8_t> rgba, bool gpu_uploaded=false,
         bool touch_controls=false,bool plain_ui=false,bool diagnostics=true) {
+        ensure_offscreen_present_target();
         const bool trace_present_cost=std::getenv("STARFOX_TRACE_GPU_PASS_COST")!=nullptr;
         const auto present_begin=trace_present_cost?std::chrono::steady_clock::now():std::chrono::steady_clock::time_point{};
         if(stereo_display_active_) {
@@ -6623,7 +7197,7 @@ private:
             SDL_RenderClear(renderer_);
             SDL_RenderTexture(renderer_, texture_, nullptr, nullptr);
             SDL_RenderTexture(renderer_, smooth_model_texture_, nullptr, nullptr);
-            if (!SDL_SetRenderTarget(renderer_, nullptr)) {
+            if (!restore_presentation_target()) {
                 throw std::runtime_error{
                     std::string{"SDL_SetRenderTarget (window): "}
                     + SDL_GetError()};
@@ -6656,14 +7230,25 @@ private:
         }
         SDL_SetRenderDrawColor(renderer_, 0, 0, 0, 255);
         SDL_RenderClear(renderer_);
-        SDL_RenderTexture(renderer_, presentation_texture, nullptr, nullptr);
+        // Frame the 192 active rows only after all layers have been composed.
+        // SDL software truncates fractional source rectangles while the GPU
+        // samples their fractional origins. Round once per axis and mirror the
+        // inset so the same source columns reach both edges on every backend.
+        const bool active_picture=std::exchange(sf2_active_picture_,false);
+        const auto draw_output=[&](SDL_Texture* image) {
+            if(!active_picture)return SDL_RenderTexture(renderer_,image,nullptr,nullptr);
+            const float x=float((image->w+7)/14),y=float((image->h+7)/14);
+            const SDL_FRect source{x,y,image->w-2*x,image->h-2*y};
+            return SDL_RenderTexture(renderer_,image,&source,nullptr);
+        };
+        draw_output(presentation_texture);
         if (bloom_layer_ready_) {
             ensure_bloom_texture(width,height);
             if (!gpu_uploaded && !SDL_UpdateTexture(bloom_texture_, nullptr, bloom_glow_rgba_.data(),
                     static_cast<int>(width * 4U))) {
                 throw std::runtime_error{std::string{"SDL bloom upload: "} + SDL_GetError()};
             }
-            SDL_RenderTexture(renderer_, bloom_texture_, nullptr, nullptr);
+            draw_output(bloom_texture_);
         }
         if(touch_controls) {
             const auto layout=touch_layout();
@@ -6689,7 +7274,7 @@ private:
                     int capture_width=int(starfox::render::presentation_width(width,height));
                     int capture_height=int(height);
                     const bool capture_drawable=std::getenv("STARFOX_CAPTURE_PRESENTATION_DRAWABLE")!=nullptr;
-                    if(capture_drawable && (!SDL_GetRenderOutputSize(renderer_,&capture_width,&capture_height)
+                    if(capture_drawable && (!render_output_size(&capture_width,&capture_height)
                         || capture_width<=0 || capture_height<=0 || capture_width>16384 || capture_height>16384))
                         throw std::runtime_error("Invalid presentation drawable capture extent");
                     auto* target=SDL_CreateTexture(renderer_,SDL_PIXELFORMAT_RGBA32,
@@ -6700,13 +7285,13 @@ private:
                     }
                     if(capture_drawable && !SDL_SetRenderLogicalPresentation(renderer_,
                         int(starfox::render::presentation_width(width,height)),int(height),presentation_mode(width,height))) {
-                        SDL_SetRenderTarget(renderer_,nullptr);SDL_DestroyTexture(target);
+                        restore_presentation_target();SDL_DestroyTexture(target);
                         throw std::runtime_error(SDL_GetError());
                     }
                     SDL_SetRenderDrawColor(renderer_,0,0,0,255);
                     SDL_RenderClear(renderer_);
-                    SDL_RenderTexture(renderer_,presentation_texture,nullptr,nullptr);
-                    if(bloom_layer_ready_) SDL_RenderTexture(renderer_,bloom_texture_,nullptr,nullptr);
+                    draw_output(presentation_texture);
+                    if(bloom_layer_ready_) draw_output(bloom_texture_);
                     if(touch_controls) {
                         const auto target_width=capture_width;
                         const auto layout=starfox::app::TouchOverlayLayout::make(
@@ -6729,11 +7314,11 @@ private:
                         || !SDL_SetRenderLogicalPresentation(renderer_,0,0,SDL_LOGICAL_PRESENTATION_DISABLED)
                         || !SDL_SetRenderViewport(renderer_,nullptr)
                         || !SDL_SetRenderScale(renderer_,1,1))) {
-                        SDL_SetRenderTarget(renderer_,nullptr);SDL_DestroyTexture(target);
+                        restore_presentation_target();SDL_DestroyTexture(target);
                         throw std::runtime_error(SDL_GetError());
                     }
                     auto* surface=SDL_RenderReadPixels(renderer_,nullptr);
-                    SDL_SetRenderTarget(renderer_,nullptr);
+                    restore_presentation_target();
                     SDL_DestroyTexture(target);
                     if(!surface) throw std::runtime_error(SDL_GetError());
                     if(capture_drawable && final_capture) {
@@ -6761,7 +7346,13 @@ private:
         const auto capture_done=trace_present_cost?std::chrono::steady_clock::now():draw_done;
         pace_present();
         const auto paced=trace_present_cost?std::chrono::steady_clock::now():capture_done;
-        last_present_succeeded_=SDL_RenderPresent(renderer_);
+        // RenderPresent also flushes queued SDL draws and can create the
+        // driver's graphics pipelines. Separate that work from swapchain
+        // acquisition when diagnosing an apparent presentation stall.
+        if(trace_present_cost && !SDL_FlushRenderer(renderer_))
+            throw std::runtime_error{SDL_GetError()};
+        const auto flushed=trace_present_cost?std::chrono::steady_clock::now():paced;
+        last_present_succeeded_=present_renderer_frame();
         if(dlss_ && !dlss_->complete_presentation(last_present_succeeded_)) last_present_succeeded_=false;
         if(trace_present_cost) {
             const auto done=std::chrono::steady_clock::now();
@@ -6769,7 +7360,8 @@ private:
             if(us(present_begin,done)>=20000)
                 std::cerr<<"gpu-present-cost-us upload="<<us(present_begin,upload_done)
                     <<" draw="<<us(upload_done,draw_done)<<" capture="<<us(draw_done,capture_done)
-                    <<" pace="<<us(capture_done,paced)<<" present="<<us(paced,done)<<'\n';
+                    <<" pace="<<us(capture_done,paced)<<" flush="<<us(paced,flushed)
+                    <<" present="<<us(flushed,done)<<'\n';
         }
     }
     void ensure_dimensions(std::uint32_t width, std::uint32_t height) {
@@ -6817,6 +7409,11 @@ private:
     starfox::render::RendererBackend renderer_backend_{};
     bool successful_shutdown_{};
     SDL_Renderer* renderer_{};
+    std::array<std::uint64_t,8> cpu_present_costs_{};
+    unsigned cpu_present_paths_{};
+    SDL_Renderer* offscreen_device_owner_{};
+    SDL_Texture* offscreen_present_target_{};
+    std::array<int,2> offscreen_present_size_{};
     SDL_Texture* texture_{};
     SDL_Texture* plain_ui_texture_{};
     starfox::app::PlainUiPixels plain_ui_pixels_;
@@ -6848,6 +7445,7 @@ private:
     double stereo_separation_{16},stereo_convergence_{1024};
     unsigned stereo_crosshair_depth_{};
     bool stereo_display_active_{};
+    bool sf2_active_picture_{};
     unsigned stereo_eye_width_{},stereo_eye_height_{};
     std::uint32_t texture_width_{snes_width};
     std::uint64_t presentation_capture_frames_{};
@@ -7121,10 +7719,12 @@ public:
         fast_sample_phase_ = state.phase;
         previous_speed_multiplier_ = state.speed;
         fast_samples_.clear(); mixed_samples_.clear();
+        output_processor_.reset();output_samples_.clear();
     }
 
     void start() {
         if (started_) return;
+        output_processor_.reset();
         // Keep the device paused throughout the desktop/window preroll. The
         // previous 100 ms prime was consumed during that 1.5-second pause in
         // game activity, so source audio began with an empty SDL queue and
@@ -7168,6 +7768,13 @@ public:
         music_volume_ = std::min<std::uint8_t>(music, 100U);
         sfx_volume_ = std::min<std::uint8_t>(effects, 100U);
     }
+    void set_output_options(starfox::audio::OutputOptions options) {
+        options=starfox::audio::sanitize_output_options(options);
+        if(output_processor_.options()==options)return;
+        if(!SDL_ClearAudioStream(stream_))throw std::runtime_error{SDL_GetError()};
+        output_processor_.set_options(options);
+        output_samples_.clear();
+    }
     void set_game_paused(bool paused) noexcept {
         msu1_.set_paused(paused);
     }
@@ -7202,6 +7809,7 @@ public:
             }
             fast_sample_phase_ = 0U;
             previous_speed_multiplier_ = speed_multiplier;
+            output_processor_.reset();
         }
         if (speed_multiplier > 1U) {
             // The SPC still advances through its complete 50 ms source tick,
@@ -7229,10 +7837,10 @@ public:
         constexpr auto max_queued_frames =
             starfox::audio::Spc700Audio::sample_rate
                 * starfox::app::realtime_audio_limit_ms / 1'000U;
-        if (queue_output && !starfox::app::queue_realtime_audio(
-                stream_, queued_samples, max_queued_frames)) {
-            throw std::runtime_error{
-                std::string{"Audio playback queue: "} + SDL_GetError()};
+        if (queue_output) {
+            output_processor_.process(queued_samples,output_samples_);
+            if(!starfox::app::queue_realtime_audio(stream_,output_samples_,max_queued_frames))
+                throw std::runtime_error{std::string{"Audio playback queue: "}+SDL_GetError()};
         }
         return emulator_.output_ports();
     }
@@ -7251,6 +7859,8 @@ private:
     SDL_AudioStream* stream_{};
     std::vector<std::int16_t> fast_samples_;
     std::vector<std::int16_t> mixed_samples_;
+    starfox::audio::OutputProcessor output_processor_;
+    std::vector<std::int16_t> output_samples_;
     std::uint8_t music_volume_{100U};
     std::uint8_t sfx_volume_{100U};
     std::uint32_t fast_sample_phase_{};
@@ -7291,9 +7901,25 @@ private:
 };
 
 class PresentationPacer {
+    auto current_deadline() const {
+        return epoch_ + std::chrono::nanoseconds{
+            static_cast<std::chrono::nanoseconds::rep>(
+                frame_ * 1'000'000'000ULL / presentation_hz_)};
+    }
 public:
+    std::chrono::steady_clock::time_point animation_sample(
+        std::chrono::steady_clock::time_point now) const {
+        if (!frame_) return now;
+        const auto scheduled = current_deadline();
+        if (scheduled > now || starfox::timing::missed_display_interval(
+                std::chrono::duration_cast<std::chrono::nanoseconds>(now - scheduled),
+                presentation_hz_)) return now;
+        return std::chrono::time_point_cast<std::chrono::steady_clock::duration>(scheduled);
+    }
+
     void wait_for_next_frame(
-        std::uint32_t presentation_hz = starfox::timing::kPresentationHz) {
+        std::uint32_t presentation_hz = starfox::timing::kPresentationHz,
+        bool skip_missed_intervals = false) {
         if (presentation_hz == 0U) {
             throw std::invalid_argument{"presentation FPS cannot be zero"};
         }
@@ -7304,9 +7930,7 @@ public:
             presentation_hz_ = presentation_hz;
         }
         ++frame_;
-        auto deadline = epoch_ + std::chrono::nanoseconds{
-            static_cast<std::chrono::nanoseconds::rep>(
-                frame_ * 1'000'000'000ULL / presentation_hz_)};
+        const auto deadline = current_deadline();
         now = std::chrono::steady_clock::now();
         if (now < deadline) {
             // Use SDL's platform timer rather than the C++ runtime's coarse
@@ -7315,11 +7939,14 @@ public:
             // SDL sleeps for most of the interval and bounds its final spin.
             SDL_DelayPrecise(static_cast<Uint64>(
                 std::chrono::duration_cast<std::chrono::nanoseconds>(deadline-now).count()));
-            return;
+            if(!skip_missed_intervals)return;
+            now=std::chrono::steady_clock::now();
         }
         // Do not emit a burst of catch-up presentations after a debugger stop
         // or suspended laptop; the simulation clock already clamps that gap.
-        if (now - deadline > std::chrono::milliseconds{250}) {
+        if (now - deadline > std::chrono::milliseconds{250}
+            || (skip_missed_intervals && starfox::timing::missed_display_interval(
+                std::chrono::duration_cast<std::chrono::nanoseconds>(now-deadline),presentation_hz_))) {
             epoch_ = now;
             frame_ = 0;
         }
@@ -7800,6 +8427,885 @@ std::filesystem::path executable_path(const char* argv0) {
     return std::filesystem::absolute(argv0);
 }
 
+// Reuses the existing window, bindings, touch layout and presenter.
+// Escape/F1 returns to the pre-game menu; Start remains a source game key.
+#include "starfox2_preview.inc"
+
+struct Starfox2HostState {
+    std::unique_ptr<Sf2Preview> preview;
+    std::unique_ptr<starfox::simulation::Starfox2Session> session;
+    std::uint8_t language{};
+    std::uint64_t scene_revision{};
+    std::uint16_t last_mode{0xffff};
+};
+
+bool apply_starfox2_dxr_reflections(starfox::render::shadows::DxrShadows& dxr,
+    const starfox::render::shadows::Scene& scene,starfox::render::shadows::Camera camera,
+    const starfox::render::Framebuffer& geometry,const starfox::render::Framebuffer& composed,
+    const starfox::render::SurfaceBuffer& surfaces,std::span<const starfox::render::Rgba8> palette,
+    starfox::render::Effect material,std::vector<std::uint8_t>& rgba,
+    std::vector<std::uint8_t>& reflected,std::vector<std::uint8_t>& receivers) {
+    if(palette.size()!=256 || rgba.size()!=std::size_t(camera.width)*camera.height*4U) return false;
+    // Match SF2's bounded flat-material capture, in the Scene's final BVH
+    // order. A transparent singleton excludes faces without a valid material.
+    starfox::render::RayMaterials materials;
+    materials.triangles.reserve(scene.triangle_count());
+    materials.texels.push_back(0);
+    for(const auto& triangle:scene.triangles()) {
+        starfox::render::RayMaterial value;
+        value.even=triangle.reflection_even;value.odd=triangle.reflection_odd;
+        value.dither=value.even!=value.odd;
+        value.textured=!triangle.reflection_valid;
+        materials.triangles.push_back(value);
+    }
+    std::array<std::uint32_t,256> packed{};
+    for(unsigned i=0;i<packed.size();++i) packed[i]=std::uint32_t(palette[i].r)
+        |(std::uint32_t(palette[i].g)<<8)|(std::uint32_t(palette[i].b)<<16)|0xff000000U;
+    starfox::render::shadows::DxrShadows::ReflectionInput input;
+    input.materials=&materials;input.palette=packed;input.environment=0xff000000U;
+    input.roughness=starfox::render::material_roughness(material);
+    input.metallic=starfox::render::conductor(material);
+    if(!dxr.render_resident(scene,camera,{-1,-1,-1},{},nullptr,nullptr,false,false,&input)
+        || !dxr.readback_resident(reflected) || reflected.size()!=rgba.size()) return false;
+    // Native SF2 terrain/HUD have no verified ray depth. Only presented model
+    // surfaces may receive the downloaded hardware reflection, just as shadows.
+    receivers.resize(reflected.size()/4U);
+    for(std::size_t i=0;i<receivers.size();++i) receivers[i]=reflected[i*4U+3U];
+    starfox::render::constrain_starfox2_ray_mask(geometry,composed,receivers,&surfaces);
+    for(std::size_t i=0;i<receivers.size();++i) if(receivers[i])
+        std::copy_n(reflected.data()+i*4U,3U,rgba.data()+i*4U);
+    return true;
+}
+
+bool run_starfox2_game(Window& window, const starfox::app::InputBindings& bindings,
+    const std::vector<SDL_Gamepad*>& pads, const std::function<void()>& refresh_gamepads,
+    const starfox::assets::Starfox2BundlePayload& assets, Starfox2HostState& state,
+    const std::filesystem::path& save_path, bool touch_enabled, bool swap_buttons,
+    const starfox::simulation::GameSimulation& settings,
+    const starfox::render::ScaledTextRenderer& text_renderer) {
+    const auto presentation_fps=settings.presentation_fps();
+    const auto language=settings.language();
+    const auto volume=settings.sfx_volume();
+    const auto hud=load_sf2_layouts()[hud_profile_index(settings.display_mode(),settings.experience())];
+    const auto show_fps=settings.show_fps();
+    const bool software_renderer=settings.renderer_mode()==starfox::simulation::RendererMode::software;
+    const bool ray_tracing_enabled=!software_renderer && settings.ray_tracing();
+    const bool shadows_enabled=software_renderer
+        ?settings.enhanced_shadows():settings.ray_tracing();
+    // These consumers need exact model receivers, normals or depth. Other
+    // styles (including dedither/AA/bloom) use indexed pixels and layer tags;
+    // volumetric fog traces its depth independently from the captured scene.
+    const bool surface_metadata=settings.smooth_polys() || settings.rtx_lighting()
+        || shadows_enabled || settings.reflective_surfaces() || settings.scene_enhancements()
+        || settings.depth_enhancements() || settings.particle_enhancements();
+    window.set_integer_scaling(settings.integer_scaling());
+    window.set_gpu_fast(settings.gpu_fast());
+    window.set_render_options(settings.renderer_mode(),settings.anti_aliasing_mode(),settings.aa_type(),
+        settings.enhanced_graphics(),settings.smooth_polys(),settings.rtx_lighting_intensity(),settings.vsync(),
+        two_d_filter_backend(settings.two_d_filter()),
+        static_cast<starfox::render::Effect>(settings.effect()),settings.effect_intensity(),
+        static_cast<starfox::render::Effect>(settings.world_effect()),settings.world_effect_intensity(),
+        settings.bloom(),settings.bloom_2d(),settings.model_smoothing(),
+        {settings.hdr_effect(),settings.chromatic_aberration(),unsigned(settings.ray_tracing_quality()),
+            settings.reflective_surfaces_setting(),unsigned(settings.enhanced_shadows())},
+        static_cast<starfox::render::Effect>(settings.manipulation()),settings.manipulation_intensity(),
+        static_cast<starfox::render::Effect>(settings.active_material()),settings.extra_effects(),
+        settings.global_enhancements(),settings.scene_enhancements(),settings.depth_enhancements(),
+        settings.particle_enhancements(),settings.phosphor_persistence(),settings.adaptive_exposure());
+    std::vector<std::uint8_t> saved;
+    if (std::filesystem::is_regular_file(save_path)) saved = read_binary_file(save_path);
+    if (state.session && state.language != language) {
+        const std::array buttons{
+            SDL_MessageBoxButtonData{SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT | SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT, 0, "Back"},
+            SDL_MessageBoxButtonData{0, 1, "Restart Star Fox 2"}};
+        const SDL_MessageBoxData message{SDL_MESSAGEBOX_WARNING, SDL_GetRenderWindow(window.renderer()),
+            "Star Fox 2 language", "Changing language starts a new Star Fox 2 game. Restart now?",
+            static_cast<int>(buttons.size()), buttons.data(), nullptr};
+        int choice{};
+        if (!SDL_ShowMessageBox(&message, &choice) || choice != 1) return false;
+        state.session.reset();
+    }
+    const bool resumed = static_cast<bool>(state.session);
+    if (!state.session) {
+        state.session = std::make_unique<starfox::simulation::Starfox2Session>(
+            starfox::assets::RomImage{assets.rom}, starfox::assets::SymbolMap::parse(assets.symbols), saved, language);
+        state.language = language;
+    }
+    ++state.scene_revision;
+    auto& session = *state.session;
+    const auto save = [&] {
+        const auto battery = session.battery_data();
+        if (battery != saved) { write_asset_companion(save_path, battery); saved = battery; }
+    };
+    constexpr SDL_AudioSpec spec{SDL_AUDIO_S16, 2, 32000};
+    struct Stream {
+        SDL_AudioStream* value{};
+        ~Stream() { if (value) SDL_DestroyAudioStream(value); }
+    } stream{SDL_OpenAudioDeviceStream(SDL_AUDIO_DEVICE_DEFAULT_PLAYBACK, &spec, nullptr, nullptr)};
+    if (!stream.value || !SDL_ResumeAudioStreamDevice(stream.value))
+        throw std::runtime_error{SDL_GetError()};
+    if (!SDL_SetAudioStreamGain(stream.value, std::min<unsigned>(100, volume) / 100.0F))
+        throw std::runtime_error{SDL_GetError()};
+    starfox::audio::OutputProcessor source_audio_output{32000};
+    source_audio_output.set_options(settings.audio_output_options());
+    std::vector<std::int16_t> processed_source_audio;
+    starfox::render::Starfox2Compositor compositor;
+    starfox::render::Framebuffer flat_canvas{256,224};
+    flat_canvas.begin_write_coverage();
+    const starfox::assets::RomImage presentation_rom{assets.rom};
+    const auto presentation_symbols=starfox::assets::SymbolMap::parse(assets.symbols);
+    starfox::render::Starfox2Presentation scene_presenter{presentation_rom,presentation_symbols};
+    starfox::render::SceneFxTracker sf2_fx;
+    std::vector<starfox::render::SceneFxEmitter> sf2_emitters;
+    starfox::render::GpuSceneRecording model_batch;
+    starfox::render::RasterCommands pending_models;
+    std::unique_ptr<starfox::render::Framebuffer> unlit_source_ink;
+    std::uint64_t gpu_batches{},replayed_batches{},resident_batches{};
+    std::uint64_t rejected_frames{},first_rejected_slice{},unconfirmed_shadow_frames{};
+    bool resident_models=false,fixed_model_math=false;
+    bool complete_ray_geometry=false;
+    const bool allow_fixed_math=!std::getenv("STARFOX_TEST_CPU_FLASH");
+    // Fixed flashes affect both world and final passes. HUD blends belong
+    // only in the final image, so keep them out of temporal reconstruction.
+    const auto resident_hud_math=[&] {
+        return allow_fixed_math && !window.dlss_scene_enabled() &&
+            !window.fsr1_enabled() && !window.taa_enabled();
+    };
+    std::uint8_t model_brightness=15;
+    starfox::render::LayerCompositeSettings model_clip;
+    starfox::render::Starfox2Presentation::ModelBatch submit_models;
+    if(settings.renderer_mode()==starfox::simulation::RendererMode::gpu &&
+       window.native_gpu_enabled() && !std::getenv("STARFOX_DISABLE_GPU_GEOMETRY")) {
+        submit_models=[&](auto models,const auto& render_settings,auto& frame,auto& surfaces) {
+            complete_ray_geometry=true;
+            model_batch.reset(frame.stored_width(),frame.stored_height());
+            pending_models.reset(frame.stored_width(),frame.stored_height());
+            for(const auto& model:models) {
+                if(model.raster) {
+                    model_batch.finish(pending_models);
+                    pending_models=*model.raster;
+                    model_batch.flush_emissive(pending_models);
+                    continue;
+                }
+                // Native GPU polygon UVs are affine. SF2 roofs and tunnel
+                // walls need the same depth-correct mapping at every distance,
+                // including camera clipping. Record those spans into the
+                // resident GPU batch with unchanged painter/surface ownership.
+                const auto& shape=*model.shape;
+                if(model.clip_plane!=starfox::render::SoftwareRenderer::ClipPlane{} ||
+                   starfox::render::starfox2_requires_texture_spans(shape,model.pose)) {
+                    if(shadows_enabled && !model.emissive && !model.shadow && !model.pose.simple_scaled_sprite) {
+                        // Reflections consume the GPU triangle/material list.
+                        // An unclipped proxy contributes only to that list.
+                        // For shadows alone, reuse the complete caster scene
+                        // already built below, including source clip planes.
+                        if(settings.reflective_surfaces() &&
+                            model.clip_plane==starfox::render::SoftwareRenderer::ClipPlane{}) {
+                            starfox::render::GpuModelDraw proxy{model.shape,model.pose,render_settings,false};
+                            proxy.ray_only=proxy.ray_geometry=proxy.ray_materials=true;
+                            model_batch.append_model(pending_models,proxy);
+                        } else {
+                            // Use the full clipped scene for shadows. The
+                            // resident reflection list cannot represent a
+                            // cut mesh; never reflect its hidden half.
+                            complete_ray_geometry=false;
+                        }
+                    }
+                    if(model.emissive)model_batch.finish(pending_models);
+                    frame.record_to(&pending_models);
+                    if(model.emissive)
+                        starfox::render::draw_unlit_pass(frame,&surfaces,unlit_source_ink,
+                            [&](starfox::render::Framebuffer& ink) {
+                                starfox::render::SoftwareRenderer{render_settings}.draw_clipped(
+                                    shape,model.pose,ink,nullptr,model.clip_plane);
+                            });
+                    else starfox::render::SoftwareRenderer{render_settings}.draw_clipped(shape,model.pose,frame,
+                        surface_metadata?&surfaces:nullptr,model.clip_plane);
+                    frame.record_to(nullptr);
+                    if(model.emissive)model_batch.flush_emissive(pending_models);
+                    continue;
+                }
+                starfox::render::GpuModelDraw draw{model.shape,model.pose,render_settings,surface_metadata && !model.emissive};
+                draw.identity=starfox::render::GpuModelIdentity{std::uint16_t(model.key),model.key,
+                    std::uint16_t(model.shape->header.size),0,std::uint8_t(model.shadow)};
+                draw.ray_geometry=!model.shadow && !model.emissive && shadows_enabled;
+                draw.emissive=model.emissive;
+                draw.ray_materials=draw.ray_geometry && settings.reflective_surfaces()!=0;
+                draw.bounded_raster=settings.gpu_fast() && !std::getenv("STARFOX_TEST_FULL_FRAME_MODEL_RASTER");
+                model_batch.append_model(pending_models,draw);
+            }
+            model_batch.finish(pending_models);
+            if(scene_presenter.replaces_native_bitmap()) {
+                if(const auto level=starfox::render::starfox2_model_brightness(session.ppu_state(),
+                    model_clip.clip_top,model_clip.clip_bottom)) {
+                    model_brightness=*level;
+                    resident_models=true;
+                    return true;
+                }
+                // Subscreen blends and separately reconstructed views still
+                // need the full PPU path. Fixed flashes use native coordinates.
+                if(allow_fixed_math &&
+                   starfox::render::starfox2_fixed_model_math_supported(session.ppu_state())) {
+                    fixed_model_math=true;
+                    model_brightness=15;
+                    resident_models=true;
+                    return true;
+                }
+            }
+            const bool ok=window.render_cartridge_models(model_batch,frame,surface_metadata?&surfaces:nullptr);
+            if(ok) ++gpu_batches; else ++replayed_batches;
+            return ok;
+        };
+    }
+    starfox::render::shadows::Scene ray_scene;
+    starfox::render::shadows::DxrShadows ray_dxr;
+    std::vector<std::uint8_t> ray_shadow_mask;
+    std::vector<std::uint8_t> ray_reflection_rgba,ray_reflection_receivers;
+    std::string_view shadow_backend="off",reflection_backend="off";
+    starfox::render::RowWorkers ray_workers;
+    ray_workers.set_worker_count(0);
+    std::vector<std::uint8_t> native_rgba,world_rgba;
+    const auto* test_frames = std::getenv("STARFOX_TEST_FRAMES");
+    const bool test_unpaced = test_frames && std::getenv("STARFOX_TEST_UNPACED");
+    const auto limit = test_frames ? std::stoul(test_frames) : 0U;
+    // This function is entered only by Start Game/resume, never the idle
+    // preview. Use exactly the geometry callback's eligibility for loading.
+    unsigned warm_mode=submit_models?3U:0U;
+    if(limit && std::getenv("STARFOX_TEST_HIDDEN"))
+        if(const auto* warm=std::getenv("STARFOX_TEST_PREWARM_SOURCE_SCENE"))
+            if(std::string_view(warm)=="0" || std::string_view(warm)=="1"
+                || std::string_view(warm)=="2" || std::string_view(warm)=="3" || std::string_view(warm)=="4")
+                warm_mode=submit_models?unsigned(warm[0]-'0'):0U;
+    std::chrono::nanoseconds source_time{};
+    std::uint32_t source_slices{};
+    // Run the same deterministic flight fixture as the cartridge tests,
+    // skipping presentation only during the requested headless pre-roll.
+    std::ifstream flight_input;
+    unsigned flight_hold{},flight_buttons{};
+    const auto advance_flight=[&]() {
+        if(!flight_hold && (!(flight_input>>std::dec>>flight_hold>>std::hex>>flight_buttons) || !flight_hold))
+            throw std::runtime_error("SF2 flight fixture exhausted");
+        --flight_hold;
+        return session.advance(static_cast<ButtonMask>(flight_buttons));
+    };
+    if(test_frames && std::getenv("STARFOX_TEST_HIDDEN")) {
+        if(const auto* start=std::getenv("STARFOX_TEST_SF2_FLIGHT_SLICE")) {
+            flight_input.open("tests/fixtures/starfox2-campaign.txt");
+            const auto target=std::stoul(start);
+            for(;source_slices<target;++source_slices) source_time+=advance_flight().duration;
+        }
+    }
+    // A hidden seek can spend minutes advancing only the CPU. Prepare the
+    // device immediately before presentation, as on a normal launch.
+    if(warm_mode) {
+        starfox::render::Framebuffer loading(window.canvas_width(settings.display_mode()),snes_height);
+        std::array<starfox::render::Rgba8,256> loading_palette{};
+        loading_palette[1]={255,255,255,255};
+        text_renderer.draw_ascii("RENDERING...",int(loading.width())/2-text_renderer.measure_ascii("RENDERING...")/2,
+            108,loading,1,0);
+        window.present_plain_ui(loading,loading_palette,false,false);
+        SDL_FlushRenderer(window.renderer());SDL_PumpEvents();
+        const auto scale=effective_render_scale_factor(settings);
+        const auto width=window.canvas_width(settings.display_mode())*scale;
+        const auto height=224U*scale;
+        const bool models=warm_mode>=2;
+        const bool warmed=window.prewarm_source_scene(width,height,models?scale:0U,surface_metadata,
+            settings.gpu_fast() && !std::getenv("STARFOX_TEST_FULL_FRAME_MODEL_RASTER"),warm_mode>=3,warm_mode==4,
+            ray_tracing_enabled,settings.reflective_surfaces()!=0);
+        if(warmed && models && ray_tracing_enabled) {
+            // Initialize the adapter and shadow pipeline under RENDERING, before
+            // the first animated pose. No shadow output is bound to the game.
+            starfox::render::shadows::Scene probe;
+            probe.add({{-20,-20,512},{20,-20,512},{0,20,512}});
+            probe.build();
+            const starfox::render::shadows::Camera camera{width,height,
+                starfox::render::starfox2_focal_length*scale,width*.5,height*.5,0,
+                settings.ray_tracing_quality()?unsigned(settings.ray_tracing_quality()):2U,
+                unsigned(settings.shadow_softness())};
+            const bool hardware=!std::getenv("STARFOX_DISABLE_DXR")
+                && (ray_dxr.available() || window.metal_hardware_ray_tracing_available()
+                    || window.vulkan_hardware_ray_tracing_available());
+            if(!(hardware && window.submit_shadows(probe,camera,{-1,-1,-1},{},true,false))
+                && !std::getenv("STARFOX_DISABLE_PORTABLE_SHADOWS"))
+                window.submit_shadows(probe,camera,{-1,-1,-1},{},false,false);
+        }
+        if(test_frames || !warmed || std::getenv("STARFOX_TRACE_GPU"))
+            std::cerr<<"sf2-source-prewarm: "<<(warmed?"completed":"unavailable")
+                <<" extent="<<width<<'x'<<height<<" mode="<<(warm_mode==4?"envelope-recovery":warm_mode==3?"envelope":models?"quad":"empty")<<'\n';
+    }
+    TouchControls touch;
+    PresentationPacer pacer;
+    struct ClearPacer { Window& window; ~ClearPacer() { window.set_present_pacer(); } } clear{window};
+    auto deadline = std::chrono::steady_clock::now();
+    auto scene_captured_at=deadline;
+    starfox::render::Starfox2ShotTracker shot_tracker;
+    starfox::render::Starfox2DisplayQueue display_queue;
+    std::uint64_t captured_job=UINT64_MAX;
+    std::uint32_t playback_speed=1;
+
+    auto last_save = deadline;
+    starfox::timing::LiveFpsCounter live_fps{std::chrono::milliseconds{250}};
+    live_fps.reset(deadline, presentation_fps);
+    starfox::render::Framebuffer fps_overlay{64U, 12U};
+    bool focused = true, return_to_menu = false, quit = false, reset_requested = false;
+    auto suppressed_launch_buttons = bindings.sample_player(pads, 0);
+    std::uint32_t presented{};
+    auto profile_start=deadline;
+    unsigned partial_poses=0;
+    const bool profile_sf2=test_frames && std::getenv("STARFOX_PROFILE_PRESENT");
+    const bool profile_cpu_present=profile_sf2 && std::getenv("STARFOX_TRACE_CPU_PRESENT_COST");
+    const bool profile_recovery=trace_sf2_recovery_enabled();
+    const bool force_sf2_recovery=limit && std::getenv("STARFOX_TEST_FAIL_SF2_SUBMISSION");
+    struct Sf2RecoveryFrame {
+        std::uint32_t source_slice;
+        unsigned reason;
+        bool fixed_math;
+        std::array<std::uint64_t,3> us;
+    };
+    std::vector<Sf2RecoveryFrame> recovery_frames;
+    if(profile_recovery) {
+        recovery_frames.reserve(std::min<std::size_t>(limit,4096U));
+        auto& trace=sf2_recovery_gpu_trace();trace.passes.clear();trace.dropped=0;trace.source_slice=0;
+    }
+    struct Sf2ProfileFrame {
+        std::uint32_t source_slice;
+        bool resident,reused;
+        std::array<long long,6> stages;
+        std::array<std::uint64_t,8> cpu_present;
+        std::uint64_t pacing_ns;
+        unsigned present_paths;
+        long long wall_us, sample_us;
+    };
+    std::vector<Sf2ProfileFrame> profile_frames;
+    if(profile_sf2)profile_frames.reserve(std::min<std::size_t>(limit,36000U));
+    auto stage_start=profile_start;
+    std::array<long long,6> frame_us{};
+    auto mark_sf2=[&](unsigned stage) {
+        if(!profile_sf2)return;
+        const auto t=std::chrono::steady_clock::now();
+        frame_us[stage]=std::chrono::duration_cast<std::chrono::microseconds>(t-stage_start).count();
+        stage_start=t;
+    };
+    std::uint32_t resident_slice=UINT32_MAX;
+    starfox::render::Palette256 resident_palette{};
+    if(test_frames)window.reset_test_capture();
+    if (test_frames) std::cerr << "sf2-host: started language=" << unsigned(language)
+        << " resumed=" << resumed << " source-frame=" << session.source_word("GAMEFRAME") << '\n';
+    while (!return_to_menu && !quit && (!limit || presented < limit)) {
+        SDL_Event event;
+        while (SDL_PollEvent(&event)) {
+            if (event.type == SDL_EVENT_QUIT) quit = true;
+            else if (event.type == SDL_EVENT_GAMEPAD_ADDED || event.type == SDL_EVENT_GAMEPAD_REMOVED) {
+                refresh_gamepads(); touch.reset();
+            }
+            else if (event.type == SDL_EVENT_KEY_DOWN && !event.key.repeat) {
+                if ((event.key.mod & SDL_KMOD_CTRL) && event.key.scancode >= SDL_SCANCODE_F1
+                    && event.key.scancode <= SDL_SCANCODE_F3) {
+                    window.show_temporary_status("SF2: BATTERY SAVE ONLY");
+                } else if (bindings.matches_reset_shortcut(event.key)) {
+                    reset_requested = return_to_menu = true;
+                } else if (event.key.scancode == SDL_SCANCODE_ESCAPE || event.key.scancode == SDL_SCANCODE_F1
+                    || event.key.scancode == SDL_SCANCODE_AC_BACK)
+                    return_to_menu = true;
+                else if (event.key.scancode == SDL_SCANCODE_RETURN && (event.key.mod & SDL_KMOD_ALT))
+                    window.toggle_fullscreen();
+            } else if (event.type == SDL_EVENT_GAMEPAD_BUTTON_DOWN
+                && event.gbutton.button == SDL_GAMEPAD_BUTTON_GUIDE) return_to_menu = true;
+            else if (event.type == SDL_EVENT_WINDOW_FOCUS_LOST) {
+                focused = false; touch.reset(); SDL_PauseAudioStreamDevice(stream.value);
+            } else if (event.type == SDL_EVENT_WINDOW_FOCUS_GAINED) {
+                focused = true; deadline = std::chrono::steady_clock::now();
+                pacer=PresentationPacer{};
+                scene_presenter.reset();scene_captured_at=deadline;
+                display_queue.reset();captured_job=UINT64_MAX;
+                SDL_ClearAudioStream(stream.value);source_audio_output.reset();
+                SDL_ResumeAudioStreamDevice(stream.value);
+            } else if (event.type == SDL_EVENT_FINGER_UP || event.type == SDL_EVENT_FINGER_CANCELED)
+                touch.release(event.tfinger.fingerID);
+            else if (touch_enabled && (pads.empty() || !SDL_GamepadConnected(pads.front()))
+                && (event.type == SDL_EVENT_FINGER_DOWN || event.type == SDL_EVENT_FINGER_MOTION))
+                touch.update(event.tfinger.fingerID, event.tfinger.x, event.tfinger.y, window.touch_layout());
+        }
+        if (quit || return_to_menu) break;
+        if (!focused) { SDL_Delay(10); continue; }
+        const auto now = std::chrono::steady_clock::now();
+        const auto* keys=SDL_GetKeyboardState(nullptr);
+        const auto speed=starfox::timing::playback_speed_multiplier(
+            keys[SDL_SCANCODE_TAB] || (test_frames && std::getenv("STARFOX_TEST_FAST_FORWARD")),
+            keys[SDL_SCANCODE_LCTRL] || keys[SDL_SCANCODE_RCTRL],
+            keys[SDL_SCANCODE_LSHIFT] || keys[SDL_SCANCODE_RSHIFT],keys[SDL_SCANCODE_GRAVE]);
+        if(speed!=playback_speed) {
+            // Preserve the fractional pose and time to the next slice when
+            // changing speed. Keep simulation and audio in cartridge time.
+            scene_captured_at=now-(now-scene_captured_at)*playback_speed/speed;
+            deadline=now+(deadline-now)*playback_speed/speed;
+            SDL_ClearAudioStream(stream.value);
+            source_audio_output.reset();
+            if(!SDL_SetAudioStreamFrequencyRatio(stream.value,float(speed)))
+                throw std::runtime_error{SDL_GetError()};
+            playback_speed=speed;
+        }
+        // Rebase before advancing. Resetting to now after a slice makes
+        // the inclusive deadline test immediately request a second slice.
+        if (deadline < now - std::chrono::milliseconds{100}) deadline = now;
+        for (unsigned catchup = 0; catchup < std::max(8U,2U*speed)
+            && (test_unpaced ? catchup < speed : now >= deadline); ++catchup) {
+            const auto sampled = static_cast<ButtonMask>(bindings.sample_player(pads, 0) | touch.buttons());
+            suppressed_launch_buttons &= sampled;
+            const auto held = with_swapped_face_buttons(static_cast<ButtonMask>(sampled & ~suppressed_launch_buttons), swap_buttons);
+            auto next = flight_input.is_open()?advance_flight():
+                session.advance(held, with_swapped_face_buttons(bindings.sample_player(pads, 1), swap_buttons));
+            source_time+=next.duration;
+            const auto& source_scene=session.scene_frame();
+            if(!source_scene.valid || source_scene.generation!=captured_job) {
+                captured_job=source_scene.valid?source_scene.generation:UINT64_MAX;
+                const bool scripted=source_scene.valid && (session.source_word("DEMOMODE")&255)!=0;
+                const auto job_mode=session.source_word("KW_GAMEMODE");
+                const bool rolling=job_mode==4 && (session.source_word("CREDITS_ON")&255U)==1;
+                const bool cut=source_scene.valid && shot_tracker.observe(scripted || rolling,
+                    {session.source_word("VIEWPOSX"),session.source_word("VIEWPOSY"),session.source_word("VIEWPOSZ")});
+                const bool reset=display_queue.push(source_scene,display_queue.delayed(job_mode,scripted,rolling),cut);
+                if(reset)++state.scene_revision;
+                const auto& displayed=display_queue.displayed(source_scene);
+                if(reset || !displayed.valid || displayed.generation!=scene_presenter.generation()) {
+                    scene_presenter.capture(displayed,state.scene_revision,source_time);
+                    // Anchor consecutive poses to the emulated clock even when a
+                    // slow present makes several source slices arrive together.
+                    scene_captured_at=test_unpaced ? now : deadline;
+                }
+            }
+            ++source_slices;
+            if (!next.audio.empty()) {
+                source_audio_output.process(next.audio,processed_source_audio);
+                if(!SDL_PutAudioStreamData(stream.value,processed_source_audio.data(),
+                    static_cast<int>(processed_source_audio.size()*sizeof(std::int16_t))))
+                    throw std::runtime_error{SDL_GetError()};
+            }
+            deadline += next.duration/speed;
+            if (now - last_save >= std::chrono::seconds{1}) { save(); last_save = now; }
+        }
+        const auto mode = session.source_word("KW_GAMEMODE");
+        const bool credits=mode==4 && (session.source_word("CREDITS_ON")&255U)==1;
+        if(mode!=1 && !credits)display_queue.reset();
+        const auto& source_scene=display_queue.displayed(session.scene_frame());
+        if (mode != state.last_mode) {
+            ++state.scene_revision;state.last_mode=mode;
+            scene_presenter.reset();
+            scene_presenter.capture(source_scene,state.scene_revision,source_time);
+            scene_captured_at=now;
+        }
+        window.begin_temporal_frame(state.scene_revision,
+            std::uint32_t(starfox::simulation::Experience::starfox2) | (std::uint32_t(mode) << 8), false, false);
+        const auto canvas_width=window.canvas_width(settings.display_mode());
+        const auto render_scale=effective_render_scale_factor(settings);
+        const auto source_origin=static_cast<std::int32_t>((canvas_width-snes_width)/2U);
+        resident_models=false;
+        fixed_model_math=false;
+        // Sample on the presentation grid so variable post-present waits
+        // don't alternate long and short pose steps. Simulation keeps wall time.
+        const auto pose_time=!test_unpaced && speed==1 && presentation_fps>20
+            ? pacer.animation_sample(now) : now;
+        const auto pose_alpha=presentation_fps>20 && !test_unpaced ? scene_presenter.alpha(
+            std::chrono::duration_cast<std::chrono::nanoseconds>(
+                std::max(pose_time,scene_captured_at)-scene_captured_at)*speed,
+            settings.timing_mode()==starfox::simulation::TimingMode::original_speed):1.0;
+        mark_sf2(0);
+        if(profile_recovery)sf2_recovery_gpu_trace().source_slice=source_slices;
+        if(pose_alpha>0 && pose_alpha<1)++partial_poses;
+        const bool replace_world=session.can_replace_bitmap();
+        // TRANS.ASM draws FRIENDS messages after the model job in the
+        // opening demo as well as ordinary flight.
+        // The last portrait transfers can outlive MESSAGECOUNT. Give the
+        // compositor the candidate position until the bitmap itself clears.
+        const auto radio_y=(mode==1 || mode==4) ? session.source_word("FRIENDMSG_Y")&255U : 0U;
+        const bool radio_visible=radio_y==35 || radio_y==139 || radio_y==151;
+        // Briefings and the strategic map use a completed 2D PPU screen.
+        // A model job left over from the preceding encounter must neither
+        // leak into the margins nor trigger full-resolution GPU readback.
+        // KALCS.INC assigns modes 6..11 to non-polygon UI screens,
+        // including score entry. A prior scene may still be latched.
+        const bool flat_screen=(mode>=6 && mode<=11) || mode==2;
+        const auto& model_screen=source_scene.screen;
+        model_clip.clip_left=0;model_clip.clip_right=int(canvas_width);
+        model_clip.clip_top=model_screen.y1*8;
+        model_clip.clip_bottom=std::min(224,model_clip.clip_top+int(model_screen.visible_height));
+        if(credits) {
+            model_clip.clip_bottom=std::min(model_clip.clip_bottom,model_clip.clip_top+150);
+            model_clip.clip_top+=48;
+        }
+        const auto& picture=session.ppu_state();
+        const bool active_picture=canvas_width*6>=snes_width*7 && !flat_screen && !credits &&
+            source_scene.valid && source_scene.screen.y1==2 && source_scene.screen.visible_height==192 &&
+            picture.source_raster_enabled && (picture.source_raster[13].display&128U) &&
+            (picture.source_raster[208].display&128U);
+        auto framed_hud=hud;
+        if(active_picture) {
+            const int inset=int((canvas_width+13)/14);
+            for(unsigned i=0;i<hud.source.size();++i) {
+                const auto dest=hud.destination(i,int(canvas_width)-2*inset);
+                auto base=starfox::render::Starfox2HudLayout{}.destination(i,int(canvas_width));
+                framed_hud.offsets[i].x=dest.x+inset-base.x;
+            }
+        }
+        const bool separate_charge=mode==1 && (replace_world || radio_visible) &&
+            starfox::render::starfox2_move_charge(source_scene,session.ppu_state(),framed_hud,canvas_width);
+        if(flat_screen) {
+            if(flat_canvas.width()!=canvas_width) {
+                flat_canvas.resize(canvas_width,224);
+                flat_canvas.begin_write_coverage();
+            }
+        } else scene_presenter.draw(canvas_width,render_scale,pose_alpha,replace_world || radio_visible,
+            submit_models,surface_metadata,separate_charge,mode==1?&framed_hud:nullptr);
+        // Flat screens retain the previous draw counters. Only count fresh
+        // draws, once per presentation even if the batch is replayed below.
+        if(test_frames && !flat_screen && scene_presenter.rejected_models()) {
+            if(scene_presenter.unconfirmed_shadows())++unconfirmed_shadow_frames;
+            if(scene_presenter.rejected_models()>scene_presenter.unconfirmed_shadows()) {
+                if(!rejected_frames)first_rejected_slice=source_slices;
+                ++rejected_frames;
+            }
+        }
+        mark_sf2(1);
+        starfox::render::Starfox2FrameOptions frame_options;
+        if(source_scene.valid && !flat_screen) {
+            frame_options.bitmap_screen=&source_scene.screen;
+            frame_options.scroll_generation=source_scene.generation;
+            frame_options.scroll_epoch=state.scene_revision;
+            frame_options.scroll_alpha=pose_alpha;
+            frame_options.game_over=mode==3;
+            frame_options.credits=credits;
+            if(separate_charge)frame_options.charge_source=&source_scene;
+            if(radio_visible && scene_presenter.replaces_native_bitmap())frame_options.radio_y=radio_y;
+            if(mode==1)frame_options.hud=&framed_hud;
+            // Flight uses one completed draw, including its own HUD. VRAM can
+            // lag by several transfers, so mixing its differing pixels back
+            // in here would duplicate moving geometry and targeting markers.
+            if(!scene_presenter.replaces_native_bitmap())
+                frame_options.reference_bitmap_pixels=source_scene.native_pixels;
+        }
+        frame_options.world_frame=&scene_presenter.frame();
+        frame_options.source_origin_x=source_origin;
+        frame_options.replace_bitmap=scene_presenter.replaces_native_bitmap();
+        frame_options.resident_models=resident_models;
+        frame_options.fixed_model_math=fixed_model_math;
+        frame_options.blend_model_under_hud=resident_models && mode==1 && model_brightness==15
+            && resident_hud_math();
+        frame_options.late_model_pixels=scene_presenter.late_pixels();
+        frame_options.colour_windows=scene_presenter.colour_windows();
+        frame_options.source_colour_windows=source_scene.colour_windows;
+        frame_options.extend_bitmap_horizontal=canvas_width>snes_width;
+        if(flat_screen) {
+            frame_options={};
+            frame_options.world_frame=&flat_canvas;
+            frame_options.source_origin_x=source_origin;
+        }
+        auto palette=starfox::render::decode_bgr555_palette(session.ppu_state().cgram);
+        // GPU model poses vary between source ticks, but the cartridge planes
+        // and native overlay coverage remain fixed for the same source slice.
+        const bool reuse=resident_models && pose_alpha>=1. && frame_options.colour_windows.empty()
+            && frame_options.source_colour_windows.empty() && resident_slice==source_slices &&
+            compositor.indexed_frame().width()==canvas_width &&
+            compositor.indexed_frame().draw_scale()==render_scale;
+        resident_slice=UINT32_MAX;
+        bool palette_ready=reuse;
+        bool missing_model_math=false;
+        const auto prepare_world_rgba=[&] {
+            const auto coverage=frame_options.world_frame->write_coverage();
+            if(std::none_of(coverage.begin(),coverage.end(),[](auto covered){return covered!=0;}))
+                frame_options.world_rgba={};
+            else {
+                starfox::render::expand_rgba(scene_presenter.frame(),world_rgba,palette);
+                frame_options.world_rgba=world_rgba;
+            }
+        };
+        if(reuse)palette=resident_palette;
+        else {
+            if(!resident_models) {
+                prepare_world_rgba();
+                compositor.draw(session.ppu_state(),native_rgba,frame_options);
+            } else {
+                if(model_brightness!=15)
+                    palette=starfox::render::apply_snes_brightness(palette,model_brightness);
+                palette_ready=compositor.draw_resident(session.ppu_state(),frame_options,palette);
+                missing_model_math=fixed_model_math && compositor.model_colour_math().empty();
+                if(missing_model_math)palette_ready=false;
+            }
+        }
+        mark_sf2(2);
+        if(resident_models) {
+            const auto w=scene_presenter.frame().stored_width(),h=scene_presenter.frame().stored_height();
+            if(palette_ready && !force_sf2_recovery &&
+               window.submit_scene(model_batch,w,h,0,w,h,render_scale,render_scale)) {
+                resident_palette=palette;
+                if(pose_alpha>=1.)resident_slice=source_slices;
+                ++resident_batches;
+                ++gpu_batches;
+            } else {
+                // Keep the same pose and cartridge tick on a failed submission.
+                // CPU PPU composition needs indexed pixels now. Replay locally
+                // instead of submitting another GPU batch and waiting for its
+                // full-frame model/surface download through the callback.
+                const auto recovery_begin=profile_recovery?std::chrono::steady_clock::now():std::chrono::steady_clock::time_point{};
+                const unsigned recovery_reason=palette_ready?2U:missing_model_math?1U:0U;
+                resident_models=false;
+                scene_presenter.draw(canvas_width,render_scale,pose_alpha,true,{},surface_metadata,
+                    separate_charge,mode==1?&framed_hud:nullptr);
+                const auto recovered=profile_recovery?std::chrono::steady_clock::now():recovery_begin;
+                palette=starfox::render::decode_bgr555_palette(session.ppu_state().cgram);
+                prepare_world_rgba();
+                const auto expanded=profile_recovery?std::chrono::steady_clock::now():recovery_begin;
+                frame_options.resident_models=false;
+                frame_options.fixed_model_math=false;
+                frame_options.blend_model_under_hud=false;
+                // draw() rebuilt both presentation buffers. Rebind their
+                // views before evaluating overlays on the recovered pose.
+                frame_options.late_model_pixels=scene_presenter.late_pixels();
+                frame_options.colour_windows=scene_presenter.colour_windows();
+                compositor.draw(session.ppu_state(),native_rgba,frame_options);
+                if(profile_recovery && recovery_frames.size()<4096U) {
+                    const auto composed=std::chrono::steady_clock::now();
+                    const auto us=[](auto a,auto b){return std::uint64_t(std::chrono::duration_cast<std::chrono::microseconds>(b-a).count());};
+                    recovery_frames.push_back({source_slices,recovery_reason,fixed_model_math,
+                        {us(recovery_begin,recovered),us(recovered,expanded),us(expanded,composed)}});
+                }
+            }
+        }
+        PresentationEffects effects;
+        mark_sf2(3);
+        if(!resident_models) effects.source_rgba = native_rgba;
+        else {
+            effects.temporal_background=&compositor.indexed_frame();
+            effects.model_colour_math=compositor.model_colour_math();
+        }
+        effects.model_surfaces=surface_metadata && !flat_screen?&scene_presenter.surfaces():nullptr;
+        effects.hdr_effect=settings.hdr_effect();
+        effects.chromatic_aberration=settings.chromatic_aberration();
+        if(!flat_screen && source_scene.valid && (settings.scene_enhancements() ||
+            settings.depth_enhancements() || settings.particle_enhancements())) {
+            // SF2 draw packets already carry camera-space coordinates, including
+            // lasers and explosions that have no replaceable host mesh.
+            sf2_emitters.clear();
+            const auto player=0x7e0000U|session.source_word("PLAYPT1");
+            float focus=500.f;
+            for(std::size_t i=0;i<source_scene.draws.size();++i) {
+                const auto& packet=source_scene.draws[i];
+                if(packet.shadow) continue;
+                const bool is_player=mode==1 && packet.source_key==player;
+                const bool weapon=scene_presenter.is_emissive_shape(packet.shape_address);
+                if(!weapon && !is_player && !packet.explosion_count) continue;
+                // Anchor lights, trails and focus to the interpolated mesh.
+                // Native-only packets have no corresponding host draw.
+                const auto* pose=scene_presenter.presented_pose(i);
+                const double z=pose?pose->z:packet.z;
+                if(z<=0)continue;
+                if(is_player)focus=float(z);
+                sf2_emitters.push_back({packet.source_key,
+                    {pose?pose->x:double(packet.x),pose?pose->y:double(packet.y),z},packet.explosion_count!=0,
+                    weapon,is_player,is_player?(session.source_word("P1_HP")&255U):256U});
+            }
+            const auto& screen=source_scene.screen;
+            const float cx=float(source_origin+screen.x1*8)+(source_scene.draws.empty()
+                ?float(screen.width)*.5f:float(source_scene.draws.front().vanish_x));
+            const float cy=float(screen.y1*8)+(source_scene.draws.empty()
+                ?float(screen.visible_height)*.5f:float(source_scene.draws.front().vanish_y));
+            // deadline is the next emulated slice boundary. Advance particle
+            // age between slices without extrapolating past a stalled frame.
+            const auto remaining=test_unpaced || now>=deadline?0.:
+                std::chrono::duration<double>(deadline-now).count()*speed;
+            const double effect_time=std::max(0.,std::chrono::duration<double>(source_time).count()-remaining);
+            effects.scene_fx=sf2_fx.update(settings.scene_enhancements(),
+                effect_time,state.scene_revision,sf2_emitters,{},0,
+                [](const std::array<double,3>& p){return p;},cx*render_scale,cy*render_scale,
+                float(starfox::render::starfox2_focal_length)*render_scale,float(render_scale),
+                settings.particle_enhancements());
+            effects.depth_fx.modes=settings.depth_enhancements();
+            effects.depth_fx.camera=effects.scene_fx.camera;
+            effects.depth_fx.camera[3]=focus;
+        }
+        shadow_backend=reflection_backend="off";
+        if(!flat_screen && scene_presenter.has_scene() && (shadows_enabled
+                || settings.reflective_surfaces() || settings.volumetric_fog())) {
+            starfox::render::RenderSettings ray_settings;
+            ray_settings.focal_length=starfox::render::starfox2_focal_length;
+            ray_settings.render_scale=render_scale;
+            ray_settings.colour_index_base=((source_scene.screen.palette1>>10U)&7U)*16U;
+            const auto ray_stats=starfox::render::build_starfox2_ray_scene(scene_presenter.models(),
+                ray_settings,ray_scene,settings.reflective_surfaces()!=0);
+            const auto ray_camera=starfox::render::starfox2_ray_camera(scene_presenter.models(),
+                scene_presenter.frame(),ray_settings,settings.ray_tracing_quality()?settings.ray_tracing_quality():2U,
+                settings.shadow_softness());
+            if(ray_camera && ray_stats.triangles) {
+                const bool hardware_ray_tracing=ray_tracing_enabled
+                    && std::getenv("STARFOX_DISABLE_DXR")==nullptr
+                    && (ray_dxr.available() || window.metal_hardware_ray_tracing_available()
+                        || window.vulkan_hardware_ray_tracing_available());
+                if(resident_models && shadows_enabled &&
+                   ((hardware_ray_tracing && window.submit_shadows(ray_scene,*ray_camera,{-1,-1,-1},{},true,complete_ray_geometry))
+                    || (!std::getenv("STARFOX_DISABLE_PORTABLE_SHADOWS") &&
+                        window.submit_shadows(ray_scene,*ray_camera,{-1,-1,-1},{},false,false)))) {
+                    effects.resident_shadow=window.shadow_output();
+                    effects.shadow_width=effects.resident_shadow.width;
+                    effects.shadow_height=effects.resident_shadow.height;
+                    shadow_backend="resident-gpu";
+                } else if(shadows_enabled) {
+                    bool traced_on_gpu=false;
+                    if(hardware_ray_tracing) {
+                        traced_on_gpu=window.submit_shadows(ray_scene,*ray_camera,{-1,-1,-1},{},true,false)
+                            && window.read_shadow_mask(ray_shadow_mask);
+                        if(traced_on_gpu) shadow_backend=window.metal_hardware_ray_tracing_available()
+                            ?"hardware-metal":window.vulkan_hardware_ray_tracing_available()?"hardware-vulkan":"hardware-dxr";
+                        // SDL interop may be unavailable even when the Windows
+                        // adapter supports DXR. SF2 already needs a CPU mask to
+                        // enforce source compositor ownership, so trace directly.
+                        if(!traced_on_gpu && ray_dxr.render(ray_scene,*ray_camera,{-1,-1,-1},{},ray_shadow_mask)) {
+                            traced_on_gpu=true;shadow_backend="hardware-dxr";
+                        }
+                    }
+#if !defined(__APPLE__)
+                    if(!traced_on_gpu && ray_tracing_enabled
+                        && std::getenv("STARFOX_DISABLE_PORTABLE_SHADOWS")==nullptr) {
+                        traced_on_gpu=window.submit_shadows(ray_scene,*ray_camera,{-1,-1,-1},{},false,false)
+                            && window.read_shadow_mask(ray_shadow_mask);
+                        if(traced_on_gpu) shadow_backend="portable-gpu";
+                    }
+#endif
+                    if(!traced_on_gpu)starfox::render::shadows::render_mask(ray_scene,*ray_camera,
+                        {-1,-1,-1},{},ray_shadow_mask,&ray_workers);
+                    if(!traced_on_gpu)shadow_backend="cpu";
+                    starfox::render::constrain_starfox2_ray_mask(scene_presenter.frame(),compositor.indexed_frame(),
+                        ray_shadow_mask,&scene_presenter.surfaces());
+                    effects.shadow_mask=&ray_shadow_mask;
+                    effects.shadow_width=ray_camera->width;effects.shadow_height=ray_camera->height;
+                }
+                if(settings.reflective_surfaces()) {
+                    auto reflection_camera=*ray_camera;
+                    reflection_camera.quality=settings.reflective_surfaces();
+                    const auto material=static_cast<starfox::render::Effect>(settings.active_material());
+                    if(resident_models && hardware_ray_tracing && window.submit_reflections(
+                            reflection_camera,palette,2,material,nullptr,{},nullptr,settings.reflective_surfaces())) {
+                        effects.resident_reflection=window.reflection_output();
+                        effects.reflection_material=starfox::render::reflective_material(material);
+                        effects.reflection_intensity=effects.reflection_material
+                            ?std::array<unsigned,4>{0,35,65,100}[settings.reflective_surfaces()]:settings.reflective_surfaces()*20U;
+                        reflection_backend="resident-gpu";
+                    } else if(!resident_models) {
+                    const bool hardware_reflections=hardware_ray_tracing && ray_dxr.available()
+                        && apply_starfox2_dxr_reflections(ray_dxr,ray_scene,reflection_camera,
+                            scene_presenter.frame(),compositor.indexed_frame(),scene_presenter.surfaces(),
+                            palette,material,native_rgba,ray_reflection_rgba,ray_reflection_receivers);
+                    if(hardware_reflections) reflection_backend="hardware-dxr";
+                    else {
+                        effects.software_reflection_scene=&ray_scene;
+                        effects.software_reflection_settings.camera=*ray_camera;
+                        effects.software_reflection_settings.quality=settings.reflective_surfaces();
+                        effects.software_reflection_settings.intensity=100;
+                        effects.software_reflection_settings.metallic=starfox::render::conductor(material);
+                        reflection_backend="cpu-one-bounce";
+                    }
+                    }
+                }
+                if(settings.volumetric_fog()) {
+                    effects.fog_scene=&ray_scene;effects.fog_quality=settings.volumetric_fog();
+                    effects.fog_projection={ray_camera->focal_length,ray_camera->vertical_focal_length(),
+                        ray_camera->center_x,ray_camera->center_y};
+                }
+            }
+        }
+        effects.touch_controls = touch_enabled && touch.visible()
+            && (pads.empty() || !SDL_GamepadConnected(pads.front()));
+        window.set_sf2_active_picture(active_picture);
+        if (show_fps) {
+            fps_overlay.clear();
+            text_renderer.draw_ascii("FPS " + std::to_string(live_fps.fps()), 0, 0, fps_overlay, 1U, 0U);
+            effects.host_overlay = &fps_overlay;
+            effects.host_overlay_x = static_cast<std::int32_t>(compositor.indexed_frame().width()
+                - fps_overlay.width() - 4U);
+            if(active_picture) effects.host_overlay_x-=int((canvas_width+13)/14);
+            effects.host_overlay_y = active_picture?20:4;
+        }
+        // A synchronized present must submit before the deadline. Sleeping
+        // first can miss the very refresh we are targeting. Charge the wait
+        // to this frame and sleep only for any time left after presentation.
+        const bool pace_after_present=!test_unpaced && window.synchronized_present();
+        if (!test_unpaced && !pace_after_present)
+            window.set_present_pacer([&] { pacer.wait_for_next_frame(presentation_fps,true); });
+        mark_sf2(4);
+        if(profile_cpu_present)window.reset_cpu_present_costs();
+        bool presented_native=false;
+        if(resident_models) {
+            presented_native=window.present_native(compositor.indexed_frame(),palette,{},effects,
+                pending_models,render_scale,model_clip);
+        } else window.present(compositor.indexed_frame(), palette, {}, effects);
+        window.finish_temporal_frame(presented_native);
+        std::uint64_t limiter_ns=0;
+        if(pace_after_present) {
+            const auto begin=std::chrono::steady_clock::now();
+            pacer.wait_for_next_frame(presentation_fps,true);
+            if(profile_sf2)limiter_ns=std::chrono::duration_cast<std::chrono::nanoseconds>(
+                std::chrono::steady_clock::now()-begin).count();
+        } else if(!test_unpaced)limiter_ns=window.present_pacing_ns();
+        mark_sf2(5);
+        if(profile_sf2)profile_frames.push_back({source_slices,resident_models,reuse,frame_us,
+            window.cpu_present_costs(),limiter_ns,window.cpu_present_paths(),
+            std::chrono::duration_cast<std::chrono::microseconds>(now-profile_start).count(),
+            std::chrono::duration_cast<std::chrono::microseconds>(pose_time-profile_start).count()});
+        live_fps.record_frame(std::chrono::steady_clock::now());
+        ++presented;
+    }
+    save();
+    // Redirected stderr can block for milliseconds. Preserve every measured
+    // frame record, but print only after freezing elapsed time so diagnostics
+    // do not become the next frame's source/simulation stage.
+    const auto elapsed_ms=std::chrono::duration_cast<std::chrono::milliseconds>(
+        std::chrono::steady_clock::now()-profile_start).count();
+    if(profile_recovery) {
+        constexpr std::array reasons{"indexed-composition","model-math-descriptor","gpu-submission"};
+        for(const auto& record:recovery_frames)
+            std::cerr<<"sf2-recovery-us source-slice="<<record.source_slice<<" reason="<<reasons[record.reason]
+                <<" fixed-math="<<record.fixed_math<<" retry="<<record.us[0]<<" expand="<<record.us[1]
+                <<" compose="<<record.us[2]<<'\n';
+        const auto& trace=sf2_recovery_gpu_trace();
+        for(const auto& pass:trace.passes)
+            std::cerr<<"sf2-recovery-gpu-us source-slice="<<pass.source_slice<<" width="<<pass.width<<" height="<<pass.height
+                <<" filter="<<pass.filter<<" lighting="<<pass.lighting<<" surfaces="<<pass.surfaces
+                <<" present="<<pass.presentation<<" success="<<pass.success<<" flush="<<pass.flush_us<<" apply="<<pass.apply_us<<'\n';
+        std::cerr<<"sf2-recovery-gpu-trace: count="<<trace.passes.size()<<" dropped="<<trace.dropped<<'\n';
+    }
+    if(profile_cpu_present)
+        std::cerr<<"sf2-present-columns: source-slice resident setup-us filter-us source-overlays-us early-gpu-us "
+            "post-early-us style-us tail-us sdl-us pacing-us paths[filter-gpu=1,early-gpu=2,direct-style=4,style-gpu=8,fused-filter=16]\n";
+    for(const auto& record:profile_frames) {
+        std::cerr<<"sf2-us "<<record.source_slice<<' '<<record.resident<<' '<<record.reused;
+        for(auto us:record.stages)std::cerr<<' '<<us;
+        std::cerr<<'\n';
+        if(profile_cpu_present) {
+            std::cerr<<"sf2-pose-us "<<record.source_slice<<' '<<record.wall_us<<' '<<record.sample_us<<'\n';
+            std::cerr<<"sf2-present-us "<<record.source_slice<<' '<<record.resident;
+            for(auto ns:record.cpu_present)std::cerr<<' '<<ns/1000U;
+            std::cerr<<' '<<record.pacing_ns/1000U<<' '<<record.present_paths<<'\n';
+        }
+    }
+    if (test_frames) std::cerr << "sf2-host: completed slices=" << source_slices
+        << " elapsed-ms=" << elapsed_ms
+        << " intermediate-poses=" << partial_poses << " fps-target=" << presentation_fps
+        << " speed=" << playback_speed
+        << " gpu-batches=" << gpu_batches << " resident=" << resident_batches << " gpu-replays=" << replayed_batches
+        << " mode=" << session.source_word("KW_GAMEMODE")
+        << " source-frame=" << session.source_word("GAMEFRAME") << " battery=" << saved.size()
+        << " canvas=" << scene_presenter.frame().width() << 'x' << scene_presenter.frame().height()
+        << " scale=" << scene_presenter.frame().draw_scale()
+        << " geometry=" << scene_presenter.supported_models()
+        << " rejected=" << scene_presenter.rejected_models()
+        << " shadows=" << shadow_backend
+        << " reflections=" << reflection_backend
+        << " unconfirmed-shadow-frames=" << unconfirmed_shadow_frames
+        << " other-rejection-frames=" << rejected_frames << " first-other-rejection=" << first_rejected_slice << '\n';
+    if (reset_requested) state.session.reset();
+    // A diagnostic frame limit covers one SF2 session. Returning to the
+    // test menu would replay the scripted launch and pollute its timing.
+    return quit || (test_frames && limit && presented>=limit);
+}
+
 } // namespace
 
 #if defined(STARFOX_UWP)
@@ -7993,6 +9499,9 @@ int main(int argc, char** argv) {
         log_uwp_startup("SDL initialized");
 #endif
         const auto saved_pregame_path = starfox::app::pregame_settings_path();
+        const auto asset_setup_marker = saved_pregame_path.parent_path() / "asset-setup-v1";
+        const bool first_boot = !std::filesystem::exists(saved_pregame_path)
+            && !std::filesystem::exists(asset_setup_marker);
 #if defined(__ANDROID__)
         // The APK's executable directory is read-only. Put the startup trace
         // beside the settings so a GPU hang leaves useful device evidence.
@@ -8100,8 +9609,9 @@ int main(int argc, char** argv) {
         // first window, not initialize the saved driver and switch afterward.
         if(std::getenv("STARFOX_TEST_FRAMES")) {
             if(const auto* forced=std::getenv("STARFOX_TEST_RENDERER")) {
-                if(std::string_view(forced)=="SOFTWARE") startup_renderer=starfox::simulation::RendererMode::software;
-                else if(std::string_view(forced)=="GPU") startup_renderer=starfox::simulation::RendererMode::gpu;
+                const auto value=std::string_view(forced);
+                startup_renderer=value=="SOFTWARE" || value=="1"
+                    ?starfox::simulation::RendererMode::software:starfox::simulation::RendererMode::gpu;
             }
         }
 #if defined(STARFOX_PS5)
@@ -8233,6 +9743,20 @@ int main(int argc, char** argv) {
                          "   or: starfox_pc [--fullscreen] ROM SYMBOLS [MAP]\n";
             throw std::runtime_error{"invalid command-line arguments"};
         }();
+        auto starfox2_rom = load_starfox2_companion(executable_directory);
+        Starfox2HostState starfox2_host;
+        if (first_boot && !starfox2_rom && !std::getenv("STARFOX_TEST_FRAMES")) {
+#if !defined(__SWITCH__) && !defined(SDL_PLATFORM_VITA) && !defined(STARFOX_PS5) && !defined(STARFOX_UWP)
+            // Original's required import completes above, then SF2 is offered.
+            // Cancel leaves Original and EX playable and SF2 retryable.
+            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_INFORMATION, "Star Fox 2 setup",
+                "Next, select your Star Fox 2 ROM to create Starfox2-Assets.BIN. You can cancel and add it later from EXPERIENCE.",
+                SDL_GetRenderWindow(window.renderer()));
+            import_starfox2_companion(executable_directory, window.renderer(), starfox2_rom);
+            constexpr std::array<std::uint8_t,2> offered{'1','\n'};
+            write_asset_companion(asset_setup_marker, offered);
+#endif
+        }
         std::optional<RuntimeAssets> starfox_ex_assets;
 #if defined(STARFOX_HAS_EMBEDDED_ASSETS)
         starfox_ex_assets.emplace(
@@ -8275,6 +9799,8 @@ int main(int argc, char** argv) {
                 "STARFOX_TEST_EXPERIENCE")) {
             active_experience = std::string_view{forced_experience} == "EX"
                 ? starfox::simulation::Experience::starfox_ex
+                : std::string_view{forced_experience} == "SF2"
+                ? starfox::simulation::Experience::starfox2
                 : starfox::simulation::Experience::original;
         }
         const auto persist_pregame_changes =
@@ -8318,7 +9844,8 @@ int main(int argc, char** argv) {
         const auto touch_editor_preview =
             std::exchange(launch_touch_editor_preview, false);
         const bool editor_preview=hud_editor_preview || touch_editor_preview;
-        const auto menu_preview = std::exchange(launch_menu_preview, false);
+        const auto menu_preview = std::exchange(launch_menu_preview, false)
+            && active_experience != starfox::simulation::Experience::starfox2;
         if (active_experience == starfox::simulation::Experience::starfox_ex
             && !starfox_ex_assets) {
             // The selector persists its choice before requesting this restart,
@@ -8458,6 +9985,7 @@ int main(int argc, char** argv) {
                 game.projectile_models(),
                 game.explosion_models(),
                 game.modern_display_resolution(),
+                game.audio_output_options(),
             };
         };
         {
@@ -8539,6 +10067,7 @@ int main(int argc, char** argv) {
             game.set_rumble(saved_pregame.rumble);
             game.set_music_volume(saved_pregame.music_volume);
             game.set_sfx_volume(saved_pregame.sfx_volume);
+            game.set_audio_output_options(saved_pregame.audio_output_options);
             game.set_on_screen_controls(saved_pregame.on_screen_controls);
             game.set_swap_face_buttons(saved_pregame.swap_face_buttons);
             if (const auto* forced_msu = std::getenv("STARFOX_TEST_MSU1")) {
@@ -8617,6 +10146,7 @@ int main(int argc, char** argv) {
                             factor - 1));
                 }
             }
+            game.set_starfox2_supported(true);
             game.set_experience(active_experience);
             game.set_effect(saved_pregame.effect);
             game.set_effect_intensity(saved_pregame.effect_intensity);
@@ -9342,16 +10872,8 @@ int main(int argc, char** argv) {
         // other banks. Light beams and the nucleus's small BOSS_8_0 core
         // neither receive lighting nor cast shadows; its separate cover and
         // beam-launcher shapes retain their ordinary materials.
-        const auto emissive_beam_shapes = [&] {
-            std::unordered_set<std::uint16_t> result;
-            for (const auto* name : {"LASERLINE", "LASER_0", "ELASER2",
-                    "ELASER2_S2", "ELASER2A", "PLAYERBEAM", "RINGLASER", "OVALBEAM",
-                    "BOSS_8_0"})
-                for (const auto address : symbols.find(name))
-                    if (address >= 0x8000U && address <= 0xffffU)
-                        result.insert(static_cast<std::uint16_t>(address));
-            return result;
-        }();
+        const auto light_beam_shape_ids=starfox::render::light_beam_shapes(symbols);
+        const auto emissive_beam_shapes=starfox::render::unlit_model_shapes(symbols);
         const auto pause_text = [&symbols]() {
             for (const auto address : symbols.find("PAUSETXT")) {
                 if ((address & 0xffffU) >= 0x8000U
@@ -9398,6 +10920,7 @@ int main(int argc, char** argv) {
         log_uwp_startup("audio device opened");
 #endif
         audio.set_volumes(game.music_volume(), game.sfx_volume());
+        audio.set_output_options(game.audio_output_options());
         audio.set_msu1_enabled(game.msu1_music()
             && active_experience
                 == starfox::simulation::Experience::original);
@@ -9602,7 +11125,7 @@ int main(int argc, char** argv) {
         starfox::render::Framebuffer superfx_frame{
             snes_width, superfx_height, render_scale};
         // Allocate normal/depth samples only if a surface-driven effect is
-        // actually enabled. The old eager 4× allocation survived resize(0,0)
+        // actually enabled. The old eager 4Ãƒâ€” allocation survived resize(0,0)
         // in vector capacity and needlessly raised iOS's memory high-water.
         starfox::render::SurfaceBuffer superfx_surfaces{0U, 0U};
         starfox::render::shadows::Scene shadow_scene;
@@ -9612,6 +11135,7 @@ int main(int argc, char** argv) {
         starfox::render::GpuRaster gpu_raster;
         starfox::render::RasterCommands raster_commands;
         starfox::render::GpuSceneRecording recorded_scene;
+        std::unique_ptr<starfox::render::Framebuffer> unlit_model_ink;
         std::vector<starfox::render::GpuModelDraw> controls_model_draws;
         bool gpu_raster_failed=false,gpu_raster_reported=false;
         std::string shadow_backend_status;
@@ -10270,6 +11794,10 @@ int main(int argc, char** argv) {
                     && (event.key.mod & (SDL_KMOD_ALT | SDL_KMOD_SHIFT)) == 0
                     && event.key.scancode >= SDL_SCANCODE_F1
                     && event.key.scancode <= SDL_SCANCODE_F3) {
+                    if (game.experience() == starfox::simulation::Experience::starfox2) {
+                        window.show_temporary_status("SF2: BATTERY SAVE ONLY");
+                        continue;
+                    }
                     try {
                         if (event.key.scancode == SDL_SCANCODE_F3) {
                             state_slot_window = !state_slot_window;
@@ -11374,24 +12902,30 @@ int main(int argc, char** argv) {
                                && (controls.pressed
                                    & (starfox::input::a
                                       | starfox::input::select)) != 0U) {
-                        auto& editor_layout = hud_layouts[
-                            hud_profile_index(
-                                game.display_mode(), game.experience())];
-                        clamp_hud_layout(editor_layout,
-                            window.canvas_width(game.display_mode()),
-                            game.experience());
-                        if(game.runtime_options_open()) {
-                            // F1 edits the paused live session. Only the real
-                            // pre-game menu needs a fresh Corneria reference.
-                            hud_editor.initial_layout=editor_layout;
-                            hud_editor.active=true;
-                            remap_input.reset(bindings.sample_fixed_menu_navigation(gamepad,true));
-                            trace_runtime_editor("HUD","open");
+                        if (game.experience() == starfox::simulation::Experience::starfox2) {
+                            if(!starfox2_rom)import_starfox2_companion(executable_directory,window.renderer(),starfox2_rom);
+                            if(starfox2_rom)show_sf2_preview(window,bindings,gamepad,*starfox2_rom,
+                                starfox2_host.preview,game,text_renderer,true);
                         } else {
-                            launch_hud_editor_preview = true;
-                            initial_map = "LEVEL1_1";
-                            restart_runtime = true;
-                            running = false;
+                            auto& editor_layout = hud_layouts[
+                                hud_profile_index(
+                                    game.display_mode(), game.experience())];
+                            clamp_hud_layout(editor_layout,
+                                window.canvas_width(game.display_mode()),
+                                game.experience());
+                            if(game.runtime_options_open()) {
+                                // F1 edits the paused live session. Only the real
+                                // pre-game menu needs a fresh Corneria reference.
+                                hud_editor.initial_layout=editor_layout;
+                                hud_editor.active=true;
+                                remap_input.reset(bindings.sample_fixed_menu_navigation(gamepad,true));
+                                trace_runtime_editor("HUD","open");
+                            } else {
+                                launch_hud_editor_preview = true;
+                                initial_map = "LEVEL1_1";
+                                restart_runtime = true;
+                                running = false;
+                            }
                         }
                         controls = {};
                         secondary_controls = {};
@@ -11401,7 +12935,9 @@ int main(int argc, char** argv) {
                                && game.pregame_selection() == 13U
                                && (controls.pressed & starfox::input::a) != 0U) {
                         touch_controls.reset();
-                        if(game.runtime_options_open()) {
+                        if (game.experience() == starfox::simulation::Experience::starfox2) {
+                            window.show_temporary_status("EDIT BUTTON LAYOUT IN ORIGINAL / EX");
+                        } else if(game.runtime_options_open()) {
                             touch_editor.initial_layout=touch_layout_config;
                             touch_editor.active=true;
                             touch_editor.gesture.clear();
@@ -11451,7 +12987,64 @@ int main(int argc, char** argv) {
                         break;
                     }
                     const bool runtime_options_were_open=game.runtime_options_open();
+                    if (game.experience() == starfox::simulation::Experience::starfox2
+                        && game.pregame_page() == starfox::simulation::PregamePage::audio
+                        && game.pregame_selection() == 2U
+                        && (controls.pressed & (starfox::input::a | starfox::input::select
+                            | starfox::input::left | starfox::input::right))) controls = {};
+                    if (game.in_setup_menu() && !runtime_options_were_open
+                        && game.experience() == starfox::simulation::Experience::starfox2) {
+                        const bool main = game.pregame_page() == starfox::simulation::PregamePage::main;
+                        const bool enter = main && (controls.pressed & starfox::input::start);
+                        const bool confirm = main && (game.pregame_selection() == 0 || game.pregame_selection() == 15)
+                            && (controls.pressed & (starfox::input::a | starfox::input::b));
+                        const bool preview = main && game.pregame_selection() == 16
+                            && (controls.pressed & (starfox::input::a | starfox::input::b
+                                | starfox::input::left | starfox::input::right | starfox::input::select));
+                        if (enter || confirm || preview) {
+                            if (!starfox2_rom) {
+                                import_starfox2_companion(executable_directory, window.renderer(), starfox2_rom);
+                                controls = {};
+                                secondary_controls = {};
+                            } else if (preview) {
+                                show_sf2_preview(window,bindings,gamepad,*starfox2_rom,
+                                    starfox2_host.preview,game,text_renderer,false);
+                                controls = {};
+                                secondary_controls = {};
+                            }
+                        }
+                    }
                     const auto tick_result = game.tick(controls);
+                    if (tick_result.experience_launch_requested && starfox2_rom) {
+                        save_pregame_settings();
+                        audio.set_paused(true);
+                        window.set_relative_mouse_mode(false);
+                        try {
+                            const auto save_path = test_frames
+                                ? std::filesystem::current_path() / "build/validation/active/starfox2-save.bin"
+                                : saved_pregame_path.parent_path() / "starfox2-save.bin";
+                            if(test_frames && std::getenv("STARFOX_TEST_SF2_HUD")) {
+                                show_sf2_preview(window,bindings,gamepad,*starfox2_rom,starfox2_host.preview,game,text_renderer,true);
+                                running=false;
+                            } else if (run_starfox2_game(window, bindings, gamepads, refresh_gamepads, *starfox2_rom, starfox2_host,
+                                    save_path, TouchControls::enabled && game.on_screen_controls(), game.swap_face_buttons(),
+                                    game,text_renderer))
+                                running = false;
+                        } catch (const std::exception& error) {
+                            starfox2_host.session.reset();
+                            if (test_frames) throw;
+                            SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR, "Star Fox 2",
+                                error.what(), SDL_GetRenderWindow(window.renderer()));
+                        }
+                        audio.set_paused(false);
+                        input.reset(bindings.sample_fixed_menu_navigation(gamepad, true));
+                        touch_controls.reset();
+                        for (auto& secondary : secondary_inputs) secondary.reset();
+                        realtime_raster_clock.reset(); raster_clock.reset();
+                        raster_timestamp = std::chrono::steady_clock::now();
+                        last_phase_fraction = 0;
+                        break;
+                    }
 #if defined(STARFOX_MODERN)
                     sync_modern();
                     if(modern) modern->capture_tick();
@@ -11496,6 +13089,7 @@ int main(int argc, char** argv) {
                     // that music cursor at the same gameplay boundary.
                     audio.set_game_paused(game.paused());
                     audio.set_volumes(game.music_volume(), game.sfx_volume());
+                    audio.set_output_options(game.audio_output_options());
                     ++source_logic_frames;
                     // EX commits its option pages to $71:f000 inside RESTART.
                     // Mirror that battery-backed bank as soon as the source
@@ -11506,9 +13100,11 @@ int main(int argc, char** argv) {
                         save_pregame_settings();
                     }
                     if (game.experience() != active_experience) {
+                        starfox2_host.session.reset();
                         active_experience = game.experience();
                         save_pregame_settings();
-                        launch_menu_preview = menu_preview;
+                        launch_menu_preview = menu_preview
+                            && active_experience != starfox::simulation::Experience::starfox2;
                         initial_map = menu_preview ? "LEVEL1_1" : "BOOT";
                         restart_runtime = true;
                         running = false;
@@ -11867,6 +13463,21 @@ int main(int argc, char** argv) {
                         draw_row("BACK", "", 160, game.pregame_selection() == 6U);
                         constexpr std::array<std::int32_t, 8> cheat_cursor_y{58,73,88,103,118,133,163,148};
                         draw_cursor(cheat_cursor_y[game.pregame_selection()]);
+                    } else if(game.pregame_page()==starfox::simulation::PregamePage::audio) {
+                        draw_centred("AUDIO",27,10U);
+                        const auto& output=game.audio_output_options();
+                        constexpr std::array<std::string_view,3> modes{"STEREO","MONO","HEADPHONE SURROUND"};
+                        draw_row("AUDIO OUTPUT",modes[unsigned(output.mode)],55,game.pregame_selection()==0);
+                        draw_row("MASTER VOLUME",std::to_string(output.master_volume)+"%",73,game.pregame_selection()==1);
+                        draw_row(game.experience()==starfox::simulation::Experience::starfox2?"AUDIO MIX":"MUSIC VOLUME",
+                            game.experience()==starfox::simulation::Experience::starfox2?"MUSIC + SFX":std::to_string(game.music_volume())+"%",
+                            91,game.pregame_selection()==2);
+                        draw_row(game.experience()==starfox::simulation::Experience::starfox2?"GAME VOLUME":"SFX VOLUME",
+                            std::to_string(game.sfx_volume())+"%",109,game.pregame_selection()==3);
+                        draw_row("STEREO WIDTH",std::to_string(output.stereo_width)+"%",127,game.pregame_selection()==4);
+                        draw_row("NIGHT MODE",output.night_mode?"ON":"OFF",145,game.pregame_selection()==5);
+                        draw_row("BACK","",163,game.pregame_selection()==6);
+                        draw_cursor(58+18*game.pregame_selection());
                     } else if(game.pregame_page()==starfox::simulation::PregamePage::stereo) {
                         draw_centred("STEREOSCOPIC 3D",5,10U);
                         constexpr std::array<std::string_view,10> names{"OFF","HALF SBS","FULL SBS","HALF TOP/BOTTOM","FULL TOP/BOTTOM","INTERLACED L/R","INTERLACED R/L","ANAGLYPH R/C","CROSSVIEW","SR PLATFORM"};
@@ -11922,12 +13533,14 @@ int main(int argc, char** argv) {
                             case 0:label="CHEATS";value="A  OPEN";break;
                             case 1:label="ON-SCREEN FPS";value=game.show_fps()?"ON":"OFF";break;
                             case 2:label="CROSSHAIR COLOR";value=crosshair_colour_name(game.crosshair_colour());break;
-                            case 3:label="CUSTOMIZE SCREEN";value="A  OPEN";break;
+                            case 3:label="CUSTOMIZE SCREEN";
+                                value="A  OPEN";break;
                             case 4:label="ON-SCREEN BUTTONS";value=game.on_screen_controls()?"ON":"OFF";break;
-                            case 13:label="CUSTOMIZE BUTTON LAYOUT";break;
+                            case 13:label="CUSTOMIZE BUTTON LAYOUT";
+                                if(game.experience()==starfox::simulation::Experience::starfox2)value="ORIGINAL / EX";
+                                break;
                             case 5:label="SWAP A/B + Y/X";value=game.swap_face_buttons()?"ON":"OFF";break;
-                            case 6:label="MUSIC VOLUME";value=std::to_string(game.music_volume())+"%";break;
-                            case 7:label="SFX VOLUME";value=std::to_string(game.sfx_volume())+"%";break;
+                            case 18:label="AUDIO";value="A  OPEN";break;
                             case 8:label="CONTROLLER";value="A  REMAP";break;
                             case 12:label="LANGUAGE";value=language_names[game.language()];break;
                             case 14:label="FULLSCREEN";value=window.fullscreen()?"ON":"OFF";break;
@@ -11968,11 +13581,10 @@ int main(int argc, char** argv) {
                                 return "4 BY 3 STANDARD";
                             }
                         }();
-                        const auto experience = game.experience()
-                            == starfox::simulation::Experience::original
-                            ? std::string_view{"ORIGINAL"}
-                            : std::string_view{"STARFOX EX"};
-                        const auto visual_order = starfox::simulation::pregame_menu_order(game.pregame_page());
+                        const auto experience = game.experience() == starfox::simulation::Experience::starfox2
+                            ? (starfox2_rom ? std::string_view{"STARFOX 2"} : std::string_view{"STARFOX 2 - UNAVAILABLE"})
+                            : starfox::simulation::experience_label(game.experience());
+                        const auto visual_order = starfox::simulation::pregame_menu_order(game.pregame_page(), game.experience());
                         const bool main_page = game.pregame_page() == starfox::simulation::PregamePage::main;
                         if (!main_page) draw_centred(game.pregame_selection()==12U || game.pregame_selection()==13U
                             ? starfox::render::effect_group(game.pregame_selection()==12U?game.effect():game.world_effect())
@@ -12054,7 +13666,10 @@ int main(int argc, char** argv) {
 #endif
                             renderer_value,
                             row_y[4], game.pregame_selection() == 4U);
-                        const auto msu1_value = game.msu1_available()
+                        const auto msu1_value = game.experience()
+                            != starfox::simulation::Experience::original
+                            ? std::string_view{"Only For SF1"}
+                            : game.msu1_available()
                             ? on_off(game.msu1_music())
 #if defined(STARFOX_MSU1_PACK_PICKER)
                             : msu1_import.stage() == Msu1PackImport::Stage::picking
@@ -12123,9 +13738,12 @@ int main(int argc, char** argv) {
                         }
                         draw_graphics_row("OPTIONS", "A  OPEN", row_y[14],
                             game.pregame_selection() == 14U);
-                        draw_graphics_row(game.runtime_options_open()?"RESUME":"START GAME", "", row_y[15],
+                        draw_graphics_row(game.runtime_options_open()
+                            || (game.experience() == starfox::simulation::Experience::starfox2 && starfox2_host.session)
+                            ? "RESUME" : "START GAME", "", row_y[15],
                             game.pregame_selection() == 15U);
-                        draw_graphics_row("PREVIEW", on_off(game.preview_requested()), row_y[16],
+                        draw_graphics_row("PREVIEW", game.experience() == starfox::simulation::Experience::starfox2
+                            ? (starfox2_rom?"A  VIEW":"UNAVAILABLE") : on_off(game.preview_requested()), row_y[16],
                             game.pregame_selection() == 16U);
                         draw_graphics_row("3D BLOOM", starfox::render::bloom_names[game.bloom()], row_y[17],
                             game.pregame_selection() == 17U);
@@ -13014,6 +14632,7 @@ int main(int argc, char** argv) {
                 std::optional<starfox::render::GpuModelIdentity> identity=std::nullopt) {
                 const bool emissive_beam = emissive_beam_shapes.contains(
                     identity ? identity->shape : static_cast<std::uint16_t>(shape.header.address));
+                auto* const visible_surfaces=surfaces;
                 if (emissive_beam) {
                     surfaces = nullptr;
                     shadows = nullptr;
@@ -13066,7 +14685,13 @@ int main(int argc, char** argv) {
                     else recorded_scene.append_model(raster_commands,draw);
                 } else {
                     if(shadows && !pose.simple_scaled_sprite) ray_scene_complete=false;
-                    renderer.draw(shape,pose,target,clear_target,surfaces,shadows);
+                    if(emissive_beam) {
+                        const bool recorded=record_models && target.command_buffer()==&raster_commands;
+                        if(recorded)recorded_scene.finish(raster_commands);
+                        starfox::render::draw_unlit_model(renderer,shape,pose,target,
+                            visible_surfaces,unlit_model_ink,clear_target);
+                        if(recorded)recorded_scene.flush_emissive(raster_commands);
+                    } else renderer.draw(shape,pose,target,clear_target,surfaces,shadows);
                 }
             };
             starfox::render::LayerCompositeSettings resident_layer;
@@ -15981,7 +17606,7 @@ int main(int argc, char** argv) {
                 if(active && (game.scene_enhancements() || game.particle_enhancements())) for(const auto& item:visible) {
                     const auto& object=game.objects().at(item.handle);
                     const bool exploded=(object.flags&1)!=0 && object.count>0;
-                    const bool weapon=emissive_beam_shapes.contains(object.shape) && item.handle!=game.player();
+                    const bool weapon=light_beam_shape_ids.contains(object.shape) && item.handle!=game.player();
                     if(exploded || weapon || item.handle==game.player() || (game.particle_enhancements()&3)) emitters.push_back({
                         (game.objects().generation(item.handle)<<16)|item.handle,
                         {item.transform.x,item.transform.y,item.transform.z},exploded,weapon,item.handle==game.player(),object.health});

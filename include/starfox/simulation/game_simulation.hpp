@@ -1,11 +1,13 @@
 #pragma once
 
 #include "starfox/assets/rom.hpp"
+#include "starfox/audio/output_options.hpp"
 #include "starfox/render/asteroid_models.hpp"
 #include "starfox/render/effect_types.hpp"
 #include "starfox/render/global_enhancement_options.hpp"
 #include "starfox/input/input_latch.hpp"
 #include "starfox/simulation/map_vm.hpp"
+#include "starfox/simulation/experience.hpp"
 #include "starfox/simulation/irq_palette.hpp"
 #include "starfox/simulation/math.hpp"
 #include "starfox/simulation/dust_system.hpp"
@@ -31,6 +33,9 @@ struct GameTickResult {
     StrategyTickStats strategies{};
     std::vector<ApuPortWrite> audio_port_writes;
     std::vector<std::uint8_t> sound_effect_commands;
+    // A separate experience owns its own game loop. The front end requests a
+    // host handoff and never starts the Original cartridge on its behalf.
+    bool experience_launch_requested{};
 };
 
 enum class GameFlowState {
@@ -54,11 +59,6 @@ enum class GameFlowState {
 enum class TimingMode {
     unlocked_20_fps,
     original_speed,
-};
-
-enum class Experience {
-    original,
-    starfox_ex,
 };
 
 enum class DisplayMode {
@@ -124,6 +124,7 @@ enum class PregamePage {
     global,
     stereo,
     updates,
+    audio,
 };
 
 inline constexpr std::array<std::uint8_t, 14> main_menu_order{
@@ -135,14 +136,15 @@ inline constexpr std::array<std::uint8_t, 32> global_menu_order{
 #if defined(__3DS__)
 inline constexpr std::array<std::uint8_t, 15> options_menu_order{16,15,9,0,1,2,3,4,5,6,7,8,12,14,11};
 #elif defined(__ANDROID__) || defined(STARFOX_IOS_RUNTIME)
-inline constexpr std::array<std::uint8_t, 16> options_menu_order{16,15,9,0,1,2,3,4,13,5,6,7,8,12,17,11};
+inline constexpr std::array<std::uint8_t, 15> options_menu_order{16,15,9,0,1,2,3,4,13,5,18,8,12,17,11};
 #else
-inline constexpr std::array<std::uint8_t, 16> options_menu_order{16,15,9,0,1,2,3,4,5,6,7,8,12,14,17,11};
+inline constexpr std::array<std::uint8_t, 15> options_menu_order{16,15,9,0,1,2,3,4,5,18,8,12,14,17,11};
 #endif
 inline constexpr std::array<std::uint8_t, 8> cheats_menu_order{0,1,2,3,4,5,7,6};
 // Keep BACK's saved selection 5 stable. Native Leia is a host-owned option 6.
 inline constexpr std::array<std::uint8_t, 7> stereo_menu_order{0,1,2,3,4,6,5};
 inline constexpr std::array<std::uint8_t, 4> updates_menu_order{0,1,2,3};
+inline constexpr std::array<std::uint8_t, 7> audio_menu_order{0,1,2,3,4,5,6};
 // 2D/3D/GLOBAL rows MODERN draws without (GPU / GPU FAST effects,
 // materials, upscalers, AA types). The pre-game menu greys them while
 // MODERN is selected; the other rows on those pages apply to MODERN.
@@ -162,7 +164,12 @@ inline constexpr bool modern_unsupported_row(unsigned row) noexcept {
     for(const auto id:global_menu_order) if(id==row) return true;
     return false;
 }
-inline std::span<const std::uint8_t> pregame_menu_order(PregamePage page) {
+// Keep native SF2 terrain and sky without changing shared Original/EX preferences.
+inline constexpr std::array<std::uint8_t, 7> sf2_two_d_menu_order{8,18,13,24,44,46,23};
+inline std::span<const std::uint8_t> pregame_menu_order(PregamePage page,
+        Experience experience = Experience::original) {
+    if (page == PregamePage::two_d && experience == Experience::starfox2)
+        return sf2_two_d_menu_order;
     switch (page) {
     case PregamePage::two_d: return two_d_menu_order;
     case PregamePage::three_d: return three_d_menu_order;
@@ -171,6 +178,7 @@ inline std::span<const std::uint8_t> pregame_menu_order(PregamePage page) {
     case PregamePage::global: return global_menu_order;
     case PregamePage::stereo: return stereo_menu_order;
     case PregamePage::updates: return updates_menu_order;
+    case PregamePage::audio: return audio_menu_order;
     default: return main_menu_order;
     }
 }
@@ -341,6 +349,17 @@ public:
         const std::string& initial_map = "LEVEL1_1",
         std::span<const std::uint8_t> cartridge_ram = {},
         bool source_initialize_direct_map = false);
+    GameSimulation(
+        const assets::RomImage& rom,
+        const assets::SymbolMap& symbols,
+        const std::string& initial_map,
+        std::span<const std::uint8_t> cartridge_ram,
+        bool source_initialize_direct_map,
+        bool execution_diagnostics);
+    GameSimulation(const assets::RomImage& rom, const assets::SymbolMap& symbols,
+        const std::string& initial_map, std::span<const std::uint8_t> cartridge_ram,
+        bool source_initialize_direct_map, bool execution_diagnostics, ExecutionPolicy policy);
+    [[nodiscard]] ExecutionPolicy execution_policy() const noexcept { return map_.execution_policy(); }
 
     [[nodiscard]] GameTickResult tick(const input::TickInput& input);
     [[nodiscard]] std::vector<std::uint8_t> save_state() const;
@@ -408,6 +427,8 @@ public:
     }
     [[nodiscard]] Experience experience() const noexcept { return experience_; }
     void set_experience(Experience experience) noexcept { experience_ = experience; }
+    void set_starfox2_supported(bool supported) noexcept { starfox2_supported_=supported; }
+    [[nodiscard]] bool starfox2_supported() const noexcept { return starfox2_supported_; }
     [[nodiscard]] DisplayMode display_mode() const noexcept { return display_mode_; }
     void set_display_mode(DisplayMode mode) noexcept { display_mode_ = mode; }
     [[nodiscard]] std::uint16_t presentation_fps() const noexcept {
@@ -718,6 +739,10 @@ public:
     }
     void set_sfx_volume(std::uint8_t volume) noexcept {
         sfx_volume_ = std::min<std::uint8_t>(volume, 100U);
+    }
+    [[nodiscard]] const audio::OutputOptions& audio_output_options() const noexcept {return audio_output_options_;}
+    void set_audio_output_options(audio::OutputOptions options) noexcept {
+        audio_output_options_=audio::sanitize_output_options(options);
     }
     [[nodiscard]] bool on_screen_controls() const noexcept {
         return on_screen_controls_;
@@ -1363,6 +1388,7 @@ private:
     bool runtime_options_open_{};
     std::uint8_t runtime_options_video_phase_{};
     Experience experience_{Experience::original};
+    bool starfox2_supported_{};
     bool god_mode_{};
     bool invincibility_{};
     bool show_fps_{};
@@ -1495,6 +1521,8 @@ private:
     bool ending_final_score_{};
     bool credits_complete_{};
     bool paused_{};
+    // Host output preferences: append only, excluded from cartridge archives.
+    audio::OutputOptions audio_output_options_{};
 };
 
 } // namespace starfox::simulation

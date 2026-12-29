@@ -4,6 +4,7 @@
 #include "starfox/localization/menu_catalog.hpp"
 #include "starfox/render/asteroid_models.hpp"
 #include "starfox/render/effect_types.hpp"
+#include "starfox/audio/output_options.hpp"
 #include <array>
 #include <string>
 #include <vector>
@@ -11,7 +12,7 @@
 namespace starfox::vr {
 class StartupMenu {
 public:
-    enum class Page { main,options,cheats,three_d,two_d,exit_confirmation };
+    enum class Page { main,options,cheats,three_d,two_d,exit_confirmation,audio };
     Page page{Page::main};
     bool open{true},god_mode{},extended{},alternate_available{},runtime{};
     // GOD MODE's third setting: survival without God Mode's bomb changes
@@ -61,27 +62,32 @@ public:
     bool ray_tracing_enabled() const noexcept {return ray_tracing && ray_tracing_available;}
     unsigned language{},selection{},revision{},default_laser{},selected_level{};
     unsigned music_volume{100},sfx_volume{100},crosshair_colour{};
+    audio::OutputOptions audio_output{};
+    static constexpr unsigned audio_row=10;
     unsigned steer_sensitivity_index{};
     static constexpr std::array<unsigned,5> steer_sensitivities{100,40,55,70,85};
     std::array<std::vector<unsigned>,2> level_choices{{{0},{0}}};
     // Versioned preferences deliberately exclude navigation, level jumps and
     // cartridge availability. Those belong to the current session only.
-    std::array<uint8_t,22> preferences() const noexcept {
-        return {'S','F','V','R',7,uint8_t(language),uint8_t(invincibility?2U:god_mode?1U:0U),
+    std::array<uint8_t,26> preferences() const noexcept {
+        const auto output=audio::sanitize_output_options(audio_output);
+        return {'S','F','V','R',8,uint8_t(language),uint8_t(invincibility?2U:god_mode?1U:0U),
             uint8_t(default_laser),uint8_t(msu_music),uint8_t(music_volume),
             uint8_t(sfx_volume),uint8_t(unsigned(unlocked_pace)|(unsigned(ray_tracing)<<1)|(unsigned(enhanced_sky)<<2)
                 |(steer_sensitivity_index<<3)),uint8_t(crosshair_colour),
             uint8_t(swap_face_buttons),uint8_t(infinite_bombs),uint8_t(unsigned(infinite_boost)|(unsigned(infinite_lives)<<1)),
             uint8_t(model_effect),uint8_t(world_effect),uint8_t(model_intensity),uint8_t(world_intensity),
-            uint8_t(asteroid_models),uint8_t(unsigned(modern_renderer)|(unsigned(dynamic_lighting)<<1)|(unsigned(projectile_models)<<2)|(unsigned(explosion_models)<<3))};
+            uint8_t(asteroid_models),uint8_t(unsigned(modern_renderer)|(unsigned(dynamic_lighting)<<1)|(unsigned(projectile_models)<<2)|(unsigned(explosion_models)<<3)),
+            uint8_t(output.mode),output.master_volume,output.stereo_width,uint8_t(output.night_mode)};
     }
     bool restore_preferences(std::span<const uint8_t> bytes) noexcept {
-        if((bytes.size()!=16 && bytes.size()!=20 && bytes.size()!=21 && bytes.size()!=22) || bytes[0]!='S' || bytes[1]!='F' || bytes[2]!='V'
-            || bytes[3]!='R' || (bytes[4]<1 || bytes[4]>7) || bytes[5]>=6 || bytes[7]>=3
+        if((bytes.size()!=16 && bytes.size()!=20 && bytes.size()!=21 && bytes.size()!=22 && bytes.size()!=26) || bytes[0]!='S' || bytes[1]!='F' || bytes[2]!='V'
+            || bytes[3]!='R' || (bytes[4]<1 || bytes[4]>8) || bytes[5]>=6 || bytes[7]>=3
             || bytes[9]>100 || bytes[10]>100 || bytes[12]>=8) return false;
-        if(bytes.size()!=(bytes[4]>=7?22U:bytes[4]>=6?21U:bytes[4]>=4?20U:16U)) return false;
+        if(bytes.size()!=(bytes[4]>=8?26U:bytes[4]>=7?22U:bytes[4]>=6?21U:bytes[4]>=4?20U:16U)) return false;
         if(bytes[4]>=6 && bytes[20]>=render::asteroid_model_mode_count) return false;
         if(bytes[4]>=7 && bytes[21]>15) return false;
+        if(bytes[4]>=8 && (bytes[22]>2 || bytes[23]>100 || bytes[24]>150 || bytes[25]>1))return false;
         if(bytes[4]>=4) {
             for(unsigned i:{16U,17U}) {
                 bool valid=false;for(auto effect:supported_effects) valid|=bytes[i]==effect;
@@ -109,12 +115,22 @@ public:
         dynamic_lighting=bytes[4]>=7 && (bytes[21]&2)!=0;
         projectile_models=bytes[4]>=7 && (bytes[21]&4)!=0;
         explosion_models=bytes[4]>=7 && (bytes[21]&8)!=0;
+        audio_output=bytes[4]>=8?audio::OutputOptions{static_cast<audio::OutputMode>(bytes[22]),bytes[23],bytes[24],bytes[25]!=0}:audio::OutputOptions{};
         return true;
     }
     // Main page rows: 0..3 settings, 4 RESUME/START GAME, 5 PREVIEW, 6 EXIT GAME.
     static constexpr unsigned exit_row=6;
-    unsigned row_count() const noexcept {return page==Page::exit_confirmation?2:page==Page::main?7:page==Page::options?10:page==Page::three_d?(ray_tracing_available?8:7)+(modern_available?2:0):page==Page::two_d?5:7;}
-    unsigned first_visible_row() const noexcept {return selection<6?0:selection-5;}
+    unsigned row_count() const noexcept {return page==Page::exit_confirmation?2:page==Page::main?7:page==Page::options?11:page==Page::three_d?(ray_tracing_available?8:7)+(modern_available?2:0):page==Page::two_d?5:7;}
+    // Audio displays before Back while both existing action IDs stay stable.
+    unsigned row_at_display(unsigned row) const noexcept {
+        if(page==Page::options) {
+            if(row==audio_row-1)return audio_row;
+            if(row==audio_row)return audio_row-1;
+        }
+        return row;
+    }
+    unsigned display_selection() const noexcept {return row_at_display(selection);}
+    unsigned first_visible_row() const noexcept {const auto row=display_selection();return row<6?0:row-5;}
     VrControls gameplay_controls(VrControls controls) const noexcept {
         // Native mapping is Y=fire, X=boost, A=bomb, B=brake.
         // Keep menu confirmation unchanged when gameplay buttons are swapped.
@@ -143,14 +159,14 @@ public:
         if(!open) return;
         if(direction && !direction_held_) {
             const unsigned rows=row_count();
-            selection=(selection+rows+direction)%rows;direction_held_=true;++revision;
+            selection=row_at_display((display_selection()+rows+direction)%rows);direction_held_=true;++revision;
         }
         if(confirm && armed_) {
             armed_=false;
             if(page==Page::main) {
                 if(selection==0 && alternate_available && !runtime) {extended=!extended;selected_level=0;}
                 else if(selection==1) unlocked_pace=!unlocked_pace;
-                else if(selection==2 && msu_available) msu_music=!msu_music;
+                else if(selection==2 && !extended && msu_available) msu_music=!msu_music;
                 else if(selection==3) {page=Page::options;selection=0;}
                 else if(selection==4) open=false;
                 else if(selection==5) preview=!preview;
@@ -168,7 +184,18 @@ public:
                 else if(selection==6) {page=Page::three_d;selection=0;}
                 else if(selection==7) {page=Page::two_d;selection=0;}
                 else if(selection==8) steer_sensitivity_index=(steer_sensitivity_index+1)%steer_sensitivities.size();
+                else if(selection==audio_row) {page=Page::audio;selection=0;}
                 else {page=Page::main;selection=3;}
+            } else if(page==Page::audio) {
+                audio_output=audio::sanitize_output_options(audio_output);
+                const auto volume=[](unsigned value){return value>=100?0U:std::min(value+10U,100U);};
+                if(selection==0)audio_output.mode=static_cast<audio::OutputMode>((unsigned(audio_output.mode)+1U)%3U);
+                else if(selection==1)audio_output.master_volume=uint8_t(volume(audio_output.master_volume));
+                else if(selection==2)music_volume=volume(music_volume);
+                else if(selection==3)sfx_volume=volume(sfx_volume);
+                else if(selection==4)audio_output.stereo_width=uint8_t(audio_output.stereo_width>=150?0U:std::min(unsigned(audio_output.stereo_width)+25U,150U));
+                else if(selection==5)audio_output.night_mode=!audio_output.night_mode;
+                else {page=Page::options;selection=audio_row;}
             } else if(page==Page::three_d) {
                 if(selection==0) model_effect=next_style(model_effect);
                 else if(selection==1) model_intensity=(model_intensity+25)%125;
@@ -210,8 +237,16 @@ public:
             ++revision;
         }
     }
-    std::string title() const {return page==Page::exit_confirmation?"EXIT GAME?":page==Page::cheats?"CHEATS":page==Page::options?"OPTIONS":page==Page::three_d?"3D OPTIONS":page==Page::two_d?"2D OPTIONS":"STAR FOX ENHANCED";}
+    std::string title() const {return page==Page::audio?"AUDIO":page==Page::exit_confirmation?"EXIT GAME?":page==Page::cheats?"CHEATS":page==Page::options?"OPTIONS":page==Page::three_d?"3D OPTIONS":page==Page::two_d?"2D OPTIONS":"STAR FOX ENHANCED";}
     std::vector<std::string> labels() const {
+        if(page==Page::audio) {
+            const auto output=audio::sanitize_output_options(audio_output);
+            constexpr const char* modes[]{"STEREO","MONO","HEADPHONE SURROUND"};
+            return {std::string("AUDIO OUTPUT: ")+modes[unsigned(output.mode)],
+                "MASTER VOLUME: "+std::to_string(output.master_volume)+"%",
+                "MUSIC VOLUME: "+std::to_string(music_volume)+"%","SFX VOLUME: "+std::to_string(sfx_volume)+"%",
+                "STEREO WIDTH: "+std::to_string(output.stereo_width)+"%",std::string("NIGHT MODE: ")+(output.night_mode?"ON":"OFF"),"BACK"};
+        }
         if(page==Page::exit_confirmation) return {"NO / BACK","YES / EXIT GAME"};
         if(page==Page::three_d || page==Page::two_d) {
             const bool models=page==Page::three_d;
@@ -244,10 +279,10 @@ public:
             fixed_face_buttons?"A: FIRE / Y: BRAKE":std::string("SWAP A/B + Y/X: ")+(swap_face_buttons?"ON":"OFF"),
             "MUSIC VOLUME: "+std::to_string(music_volume)+"%","SFX VOLUME: "+std::to_string(sfx_volume)+"%",
             std::string("LANGUAGE: ")+languages[language<6?language:0],"3D OPTIONS","2D OPTIONS",
-            "STICK SENSITIVITY: "+std::to_string(steer_sensitivities[steer_sensitivity_index%steer_sensitivities.size()])+"%","BACK"};
+            "STICK SENSITIVITY: "+std::to_string(steer_sensitivities[steer_sensitivity_index%steer_sensitivities.size()])+"%","BACK","AUDIO"};
         return {std::string("EXPERIENCE: ")+(extended?"STARFOX EX":"ORIGINAL")+(runtime?" (LOCKED)":alternate_available?"":" (ONLY)"),
             std::string("PACE/SPEED: ")+(unlocked_pace?"UNLOCKED 20 HZ":"ORIGINAL"),
-            std::string("MSU-1 MUSIC: ")+(msu_available?(msu_music?"ON":"OFF"):"NOT FOUND"),
+            std::string("MSU-1 MUSIC: ")+(extended?"Only For SF1":msu_available?(msu_music?"ON":"OFF"):"NOT FOUND"),
             "OPTIONS",runtime?"RESUME":"START GAME",std::string("PREVIEW: ")+(preview?"ON":"OFF"),"EXIT GAME"};
     }
     std::array<std::u32string_view,2> localized_help() const {

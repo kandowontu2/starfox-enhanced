@@ -38,6 +38,7 @@
 #include "starfox/vr/background_tiles.hpp"
 #include "starfox/vr/game_frame_driver.hpp"
 #include "starfox/vr/frame_menu.hpp"
+#include "starfox/vr/startup_preferences.hpp"
 #include "starfox/vr/decal_surface.hpp"
 #include "starfox/vr/perf_log.hpp"
 #include "starfox/vr/env_overrides.hpp"
@@ -152,7 +153,10 @@ struct LiveGame {
         driver=std::make_unique<starfox::vr::GameFrameDriver>(game,[this](auto apu,auto msu) {
             msu_audio.set_enabled(game.msu1_music());msu_audio.set_paused(game.paused());
             starfox::audio::render_mixed_tick(audio,msu_audio,apu,msu,game.music_volume(),game.sfx_volume(),mixed,&stem_executor);
-            if(!discard_audio && !output.push(mixed)) throw std::runtime_error(output.status());
+            if(!discard_audio) {
+                output.set_options(game.audio_output_options());
+                if(!output.push(mixed)) throw std::runtime_error(output.status());
+            }
             cartridge_save.synchronize(game.ex_save_ram());
             return audio.output_ports();
         },history.get(),[this] {advance_rumble_source_raster();});
@@ -775,6 +779,7 @@ int starfox::vr::run_steam_frame_application(int argc,char** argv,const Applicat
         startup.default_laser=live->game.default_laser();
         startup.msu_available=live->game.msu1_available();startup.msu_music=live->game.msu1_music();
         startup.music_volume=live->game.music_volume();startup.sfx_volume=live->game.sfx_volume();
+        startup.audio_output=live->game.audio_output_options();
         startup.unlocked_pace=live->game.timing_mode()==starfox::simulation::TimingMode::unlocked_20_fps;
         startup.crosshair_colour=unsigned(live->game.crosshair_colour());
         startup.swap_face_buttons=live->game.swap_face_buttons();
@@ -809,9 +814,7 @@ int starfox::vr::run_steam_frame_application(int argc,char** argv,const Applicat
     };
     if(startup.open && !preferences_path.empty()) try {
         if(std::filesystem::exists(preferences_path)) {
-            const auto size=std::filesystem::file_size(preferences_path);
-            if((size!=16 && size!=20 && size!=26 && size!=27 && size!=28 && size!=29)
-                || !startup.restore_preferences(starfox::state::read_file(preferences_path)))
+            if(!starfox::vr::load_startup_preferences(startup,preferences_path))
                 std::cerr<<"Invalid VR preferences; using defaults\n";
         }
     } catch(const std::exception& error) {
@@ -923,6 +926,7 @@ int starfox::vr::run_steam_frame_application(int argc,char** argv,const Applicat
                         startup.default_laser=live->game.default_laser();
                         startup.msu_available=live->game.msu1_available();startup.msu_music=live->game.msu1_music();
                         startup.music_volume=live->game.music_volume();startup.sfx_volume=live->game.sfx_volume();
+                        startup.audio_output=live->game.audio_output_options();
                         startup.unlocked_pace=live->game.timing_mode()==starfox::simulation::TimingMode::unlocked_20_fps;
                         startup.crosshair_colour=unsigned(live->game.crosshair_colour());
                         startup.swap_face_buttons=live->game.swap_face_buttons();
@@ -974,6 +978,7 @@ int starfox::vr::run_steam_frame_application(int argc,char** argv,const Applicat
                         live->game.set_timing_mode(startup.unlocked_pace?starfox::simulation::TimingMode::unlocked_20_fps
                             :starfox::simulation::TimingMode::original_speed);
                         live->game.set_sfx_volume(uint8_t(startup.sfx_volume));
+                        live->game.set_audio_output_options(startup.audio_output);
                         live->game.set_crosshair_colour(static_cast<starfox::simulation::CrosshairColour>(startup.crosshair_colour));
                         live->game.set_swap_face_buttons(startup.swap_face_buttons);
                         live->game.set_infinite_bombs(startup.infinite_bombs);

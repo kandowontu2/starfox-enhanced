@@ -30,6 +30,27 @@ namespace starfox::render {
 #include "gpu_model_source_pool.inc"
 #if defined(STARFOX_SDL_GPU_EFFECTS)
 namespace {
+// Diagnostic allocation policy only: small buffers grow geometrically, then
+// in 64 KiB buckets. Requested copy lengths and snapshot layouts stay exact.
+// Each of 18 inputs plus staging retains <64 KiB extra versus its exact
+// high-water request: <1.188 MiB per GpuModel (<2.375 MiB per two-model scene).
+constexpr std::uint32_t rounded_model_capacity(std::uint32_t requested) noexcept {
+    if(requested<=4U)return 4U;
+    constexpr std::uint32_t quantum=64U*1024U;
+    if(requested<=quantum) {
+        std::uint32_t capacity=256U;
+        while(capacity<requested)capacity*=2U;
+        return capacity;
+    }
+    const auto rounded=(std::uint64_t(requested)+quantum-1U)/quantum*quantum;
+    return rounded<=UINT32_MAX?std::uint32_t(rounded):requested;
+}
+static_assert(rounded_model_capacity(0)==4 && rounded_model_capacity(4)==4);
+static_assert(rounded_model_capacity(5)==256 && rounded_model_capacity(256)==256);
+static_assert(rounded_model_capacity(257)==512 && rounded_model_capacity(65536)==65536);
+static_assert(rounded_model_capacity(65537)==131072 && rounded_model_capacity(131072)==131072);
+static_assert(rounded_model_capacity(0xffff0000U)==0xffff0000U
+    && rounded_model_capacity(UINT32_MAX)==UINT32_MAX);
 struct ModelHostCost {
     std::uint32_t shape{},vertices{},polygons{};
     std::uint64_t pack{},prepare{},upload{},encode{},bytes{};
@@ -230,14 +251,23 @@ struct GpuModel::Impl {
         if(device!=next){release();device=next;}
         const auto scale=settings.render_scale;
         const auto* texture=texture_for_colour(shape,pose.simple_sprite_colour,pose.colour_frame);
-        if(!texture || pose.simple_sprite_world_size<=0 || pose.z<128)
+        const auto empty=[&] {
             return raster.enqueue_row_spans(device,command,nullptr,0,width*scale,height*scale,surfaces,nullptr,true,background,false,0,0,0,nullptr,raster_size,jitter,painter_flags,in_place_background,bounded,compact_tiles);
+        };
+        if(!texture || pose.simple_sprite_world_size<=0 || !valid_simple_sprite_depth(pose))return empty();
         for(auto value:{pose.x,pose.y,pose.z,pose.vanish_x,pose.vanish_y})
             if(!std::isfinite(value) || std::abs(value)>1000000)
                 throw std::runtime_error("GPU billboard coordinate exceeds compensated range");
         if(!std::isfinite(settings.focal_length) || settings.focal_length<0 || settings.focal_length>4096
             || std::abs(std::int64_t(pose.effect_clip_left))>1000000 || std::abs(std::int64_t(pose.effect_clip_right))>1000000)
             throw std::runtime_error("Invalid GPU billboard focal length or clip");
+        // The portable shader saturates integer conversion. Exclude an
+        // offscreen near-plane quotient before adding its vanishing point,
+        // so neither the sum nor scaled raster coordinates can overflow.
+        const auto centre_x=std::round(pose.vanish_x)+std::trunc(pose.x*settings.focal_length/pose.z);
+        const auto centre_y=std::round(pose.vanish_y)+std::trunc(pose.y*settings.focal_length/pose.z);
+        if(!std::isfinite(centre_x) || !std::isfinite(centre_y) || std::abs(centre_x)>1000000.
+            || std::abs(centre_y)>1000000.)return empty();
         const auto required=(std::uint64_t(texture->u_mask)+1)*(std::uint64_t(texture->v_mask)+1);
         if(required>texture->texels.size() || texture->texels.size()>256U*1024*1024)
             throw std::runtime_error("Invalid GPU billboard texture size");
@@ -492,6 +522,7 @@ GpuRasterOutput GpuModel::enqueue(void* device,void* command,const assets::Shape
             if(!output.pixels) throw std::runtime_error(impl_->raster.status());
             if(previous_pose && output.geometry_depth && !background
                 && previous_pose->simple_scaled_sprite
+                && previous_pose->world_geometry==pose.world_geometry
                 && texture_for_colour(shape,previous_pose->simple_sprite_colour,previous_pose->colour_frame)
                     ==texture_for_colour(shape,pose.simple_sprite_colour,pose.colour_frame)) {
                 // Match the source's rounded sprite rectangles, not a rigid
@@ -499,11 +530,13 @@ GpuRasterOutput GpuModel::enqueue(void* device,void* command,const assets::Shape
                 const auto rectangle=[&](const RenderPose& p)->std::optional<std::array<float,4>> {
                     for(double v:{p.x,p.y,p.z,p.vanish_x,p.vanish_y})
                         if(!std::isfinite(v) || std::abs(v)>1000000) return {};
-                    if(p.z<128 || p.simple_sprite_world_size<=0) return {};
+                    if(!valid_simple_sprite_depth(p) || p.simple_sprite_world_size<=0) return {};
                     const auto size=std::clamp(std::trunc(double(p.simple_sprite_world_size)*settings.focal_length/p.z),0.,240.);
                     if(size<1) return {};
                     const auto left=std::round(p.vanish_x)+std::trunc(p.x*settings.focal_length/p.z)-int(size)/2;
                     const auto top=std::round(p.vanish_y)+std::trunc(p.y*settings.focal_length/p.z)-int(size)/2;
+                    if(!std::isfinite(left) || !std::isfinite(top) || std::abs(left)>1000000.
+                        || std::abs(top)>1000000.)return {};
                     return std::array<float,4>{float(size*scale_x),float(size*scale_y),float(left*scale_x),float(top*scale_y)};
                 };
                 const auto current=rectangle(pose),previous=rectangle(*previous_pose);
@@ -699,8 +732,11 @@ GpuRasterOutput GpuModel::enqueue(void* device,void* command,const assets::Shape
                 }
             }
         }
+        const auto* capacity_mode=SDL_getenv("STARFOX_TEST_ROUNDED_MODEL_CAPACITIES");
+        const bool rounded_capacities=capacity_mode && std::strcmp(capacity_mode,"1")==0;
         for(unsigned i=0;i<sizes.size();++i) if(!shared[i] && !(inline_pose && i==1) && impl_->capacities[i]<std::max(4U,sizes[i])) {
-            SDL_GPUBufferCreateInfo info{SDL_GPU_BUFFERUSAGE_COMPUTE_STORAGE_READ,std::max(4U,sizes[i]),0};
+            SDL_GPUBufferCreateInfo info{SDL_GPU_BUFFERUSAGE_COMPUTE_STORAGE_READ,
+                rounded_capacities?rounded_model_capacity(sizes[i]):std::max(4U,sizes[i]),0};
             auto* replacement=SDL_CreateGPUBuffer(next,&info);Impl::require(replacement);
             if(impl_->buffers[i]) SDL_ReleaseGPUBuffer(next,impl_->buffers[i]);
             impl_->buffers[i]=replacement;impl_->capacities[i]=info.size;
@@ -729,7 +765,8 @@ GpuRasterOutput GpuModel::enqueue(void* device,void* command,const assets::Shape
             impl_->last_upload.pose_uniform_pushes=1;
         }
         if(impl_->upload_capacity<upload_bytes) {
-            SDL_GPUTransferBufferCreateInfo info{SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD,upload_bytes,0};
+            SDL_GPUTransferBufferCreateInfo info{SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD,
+                rounded_capacities?rounded_model_capacity(upload_bytes):upload_bytes,0};
             auto* replacement=SDL_CreateGPUTransferBuffer(next,&info);Impl::require(replacement);
             if(impl_->upload) SDL_ReleaseGPUTransferBuffer(next,impl_->upload);
             impl_->upload=replacement;impl_->upload_capacity=info.size;

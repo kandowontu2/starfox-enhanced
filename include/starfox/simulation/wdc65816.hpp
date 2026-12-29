@@ -2,6 +2,8 @@
 
 #include "starfox/assets/rom.hpp"
 #include "starfox/simulation/snes_ppu.hpp"
+#include "starfox/simulation/starfox2_scene.hpp"
+#include "starfox/simulation/superfx.hpp"
 
 #include <array>
 #include <cstddef>
@@ -62,6 +64,15 @@ struct ApuPortWrite {
     friend bool operator==(const ApuPortWrite&, const ApuPortWrite&) = default;
 };
 
+// An experience can own the complete SMP protocol instead of using the
+// Original cartridge's upload mirror. The owner must outlive the connection.
+struct Wdc65816ApuBus {
+    void* context{};
+    std::uint8_t (*read)(void*, std::uint8_t){};
+    void (*write)(void*, std::uint8_t, std::uint8_t){};
+    void (*synchronize)(void*, std::uint64_t cpu_bus_cycles){};
+};
+
 struct MsuRegisterWrite {
     std::uint16_t address{};
     std::uint8_t value{};
@@ -75,6 +86,14 @@ struct Wdc65816TaskResult {
     std::size_t instructions{};
     std::uint32_t stop_address{};
     bool returned{};
+};
+struct Wdc65816ExecutionCoverage {
+    // Dispatch includes already-fetched opcode mismatches; subtract those to
+    // obtain instructions which actually used a translated implementation.
+    std::uint64_t translated_dispatch_instructions{},translated_opcode_mismatches{};
+    std::uint64_t native_instructions{},generic_instructions{},interrupt_entries{};
+    std::uint64_t debug_instructions{},bootstrap_instructions{};
+    std::uint32_t first_generic_pc{UINT32_MAX},first_mismatch_pc{UINT32_MAX};
 };
 
 // Snapshot of CONTINUE.ASM's dedicated MSHOWOBJ3 launch. Unlike ordinary
@@ -98,6 +117,12 @@ struct NativeModelDrawState {
 
 // Project-owned adapter around the pinned MIT RetroCPU core. It supplies the
 // SNES LoROM/WRAM address map and bounded native-mode subroutine execution.
+// Optional passive diagnostics. Observe only successful command fetches.
+struct Starfox2CommandObserver {
+    void* context{};
+    void (*path)(void*,std::uint16_t){};
+    void (*map)(void*,std::uint32_t){};
+};
 class Wdc65816 {
 public:
     static constexpr std::size_t cartridge_ram_size = 0x10000U;
@@ -105,11 +130,21 @@ public:
     explicit Wdc65816(
         const assets::RomImage& rom,
         const assets::SymbolMap* symbols = nullptr);
+    Wdc65816(const assets::RomImage& rom, const assets::SymbolMap* symbols, ExecutionPolicy policy);
+    [[nodiscard]] ExecutionPolicy execution_policy() const noexcept;
     ~Wdc65816();
     Wdc65816(Wdc65816&&) noexcept;
     Wdc65816& operator=(Wdc65816&&) noexcept;
     Wdc65816(const Wdc65816&) = delete;
     Wdc65816& operator=(const Wdc65816&) = delete;
+    // Opt-in, per-instance execution receipts; excluded from saved game state.
+    // The constructor's two statically executed bootstrap instructions are
+    // recorded even before diagnostics can be enabled through this API.
+    void set_sf2_command_observer(Starfox2CommandObserver observer) noexcept;
+    void set_execution_diagnostics(bool enabled) noexcept;
+    void reset_execution_coverage() noexcept;
+    [[nodiscard]] Wdc65816ExecutionCoverage execution_coverage() const noexcept;
+    [[nodiscard]] SuperFxExecutionCoverage superfx_execution_coverage() const noexcept;
 
     [[nodiscard]] std::vector<std::uint8_t> save_state() const;
     void load_state(std::span<const std::uint8_t> bytes);
@@ -134,6 +169,20 @@ public:
     void set_apu_clock_offset(std::uint32_t clocks) noexcept;
     void set_apu_output_ports(
         const std::array<std::uint8_t, 4>& ports) noexcept;
+    // Source helpers can poll HVBJOY as a video barrier. A native host that
+    // schedules presentation itself can enable a logical NTSC clock for these
+    // polls. This does not run IRQ handlers or advance gameplay for the host.
+    void set_video_sync_polling(bool enabled);
+    void connect_apu_bus(Wdc65816ApuBus bus) noexcept;
+    [[nodiscard]] std::uint64_t source_cpu_cycles() const noexcept;
+    // Resolve source HDMA tables into the shared PPU's per-scanline scrolls.
+    // This is presentation-only: it does not alter CPU registers or RAM.
+    void refresh_source_video();
+    // Optional host responsiveness bound for a resumable source task. Zero
+    // preserves existing stop-address/instruction-limit execution.
+    void set_source_slice_cycles(std::uint64_t cycles) noexcept;
+    void set_superfx_execution(bool enabled);
+    [[nodiscard]] const Starfox2SceneFrame& starfox2_scene_frame() const noexcept;
     [[nodiscard]] const SnesPpuState& ppu_state() const noexcept;
     [[nodiscard]] const NativeModelDrawState& native_model_draw() const noexcept;
     void set_native_model_draw(const NativeModelDrawState& state) noexcept;

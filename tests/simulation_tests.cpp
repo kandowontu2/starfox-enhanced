@@ -1158,6 +1158,20 @@ int main(int argc, char** argv) {
     }
 
     const starfox::assets::RomImage map_rom{rom_bytes};
+    {
+        starfox::simulation::ObjectPool policy_objects;
+        const auto owner=policy_objects.allocate_after();
+        starfox::simulation::MapVm strict_map{map_rom,
+            starfox::simulation::MapDatabase{map_rom,0x018000,0x018100},policy_objects,
+            nullptr,false,starfox::simulation::ExecutionPolicy::NativeOnly};
+        strict_map.start(0x018200,owner);
+        require(strict_map.execution_policy()==starfox::simulation::ExecutionPolicy::NativeOnly,
+            "explicit native map policy was not selected");
+        const auto saved=strict_map.save_state();
+        strict_map.load_state(saved);
+        require(strict_map.execution_policy()==starfox::simulation::ExecutionPolicy::NativeOnly
+            && strict_map.save_state()==saved,"map restore lost native policy or saved state");
+    }
     for(unsigned i=0;i<spawn_opcodes.size();++i) {
         starfox::simulation::ObjectPool pool;
         const auto owner=pool.allocate_after();
@@ -1463,6 +1477,26 @@ int main(int argc, char** argv) {
     if (argc == 3) {
         const auto upstream_rom = starfox::assets::RomImage::load(argv[1]);
         const auto upstream_symbols = starfox::assets::SymbolMap::load(argv[2]);
+        {
+            starfox::simulation::Wdc65816 wipe_cpu{upstream_rom,&upstream_symbols};
+            const auto at=[&](const char* name){return upstream_symbols.find(name).front();};
+            const auto launch=[&] {
+                const auto entry=at("MBUMWIPE");
+                wipe_cpu.write8(0x3034U,static_cast<std::uint8_t>(entry>>16));
+                wipe_cpu.write8(0x301eU,static_cast<std::uint8_t>(entry));
+                wipe_cpu.write8(0x301fU,static_cast<std::uint8_t>(entry>>8));
+            };
+            wipe_cpu.write16(at("M_WINTABPTR"),static_cast<std::uint16_t>(at("MSCRAMWIPE")));
+            launch();
+            for(unsigned row=0;row<192;++row)
+                require(wipe_cpu.read16(at("M_WINBUF2")+row*2U)==16U &&
+                    wipe_cpu.read16(at("M_WINBUF")+row*2U)==239U,
+                    "Native wipe reversed WH0/WH1 screen edges");
+            launch();
+            require(wipe_cpu.read16(at("M_WINBUF2")+200U)==16U &&
+                wipe_cpu.read16(at("M_WINBUF")+200U)==15U,
+                "Native wipe did not preserve its empty centre rows");
+        }
         {
             starfox::simulation::Wdc65816 background_cpu{upstream_rom,&upstream_symbols};
             background_cpu.write8(0x2105U,2U);
@@ -2588,6 +2622,27 @@ int main(int argc, char** argv) {
         require(!upstream_paths.events().empty(),
                 "real walking-enemy PATH did not emit its positional sound");
 
+        {
+            // Reuse the existing opening-level fixture without advancing a
+            // campaign. Restore and swap must keep explicit process policy.
+            using starfox::simulation::ExecutionPolicy;
+            starfox::simulation::GameSimulation native_game{upstream_rom,upstream_symbols,
+                "LEVEL1_1",{},false,false,ExecutionPolicy::NativeOnly};
+            require(native_game.execution_policy()==ExecutionPolicy::NativeOnly
+                && native_game.map().execution_policy()==ExecutionPolicy::NativeOnly,
+                "explicit native game policy did not reach its map");
+            const auto saved=native_game.save_state();
+            auto restored=native_game.restored_state(saved);
+            require(restored->execution_policy()==ExecutionPolicy::NativeOnly
+                && restored->map().execution_policy()==ExecutionPolicy::NativeOnly,
+                "game restore lost explicit native policy");
+            native_game.swap_state(*restored);
+            require(native_game.execution_policy()==ExecutionPolicy::NativeOnly
+                && native_game.map().execution_policy()==ExecutionPolicy::NativeOnly
+                && restored->execution_policy()==ExecutionPolicy::NativeOnly
+                && restored->map().execution_policy()==ExecutionPolicy::NativeOnly,
+                "game state swap lost explicit native policy");
+        }
         starfox::simulation::GameSimulation game{upstream_rom, upstream_symbols, "LEVEL1_1"};
         // This fixture audits the deterministic three-raster 20 Hz path.
         // The user-facing cold default is Original pace, so select the
@@ -3779,7 +3834,9 @@ int main(int argc, char** argv) {
             invincible.set_invincibility(true);
             for(unsigned tick=0;tick<360;++tick) static_cast<void>(invincible.tick({}));
             const auto flags3=upstream_symbols.find("PSHIPFLAGS3").front();
-            const auto bombs=upstream_symbols.find("SPECWEPCNT").front();
+            const auto bomb_symbols=upstream_symbols.find("SPECWEPCNT");
+            const auto bombs=bomb_symbols.empty()
+                ?upstream_symbols.find("SPECWEPCNTONE").front():bomb_symbols.front();
             const auto delay=upstream_symbols.find("SPECIALDELAY").front();
             require(invincible.invincibility() && !invincible.god_mode()
                 && (invincible.map().read_native_byte(flags3)&0x08U)!=0U,
@@ -7176,6 +7233,19 @@ int main(int argc, char** argv) {
         require(missing_msu_game.take_msu1_import_request()
                     && !missing_msu_game.take_msu1_import_request(),
                 "confirming a missing MSU-1 companion did not request one once");
+        for (const auto experience : {starfox::simulation::Experience::starfox_ex,
+                starfox::simulation::Experience::starfox2}) {
+            missing_msu_game.set_experience(experience);
+            static_cast<void>(missing_msu_game.tick({0, starfox::input::a, 0}));
+            require(!missing_msu_game.take_msu1_import_request(),
+                "non-SF1 experience requested an MSU import");
+            missing_msu_game.set_msu1_available(true);
+            missing_msu_game.set_msu1_music(true);
+            static_cast<void>(missing_msu_game.tick({0, starfox::input::right, 0}));
+            require(missing_msu_game.msu1_music(),
+                "non-SF1 experience changed the SF1 music preference");
+            missing_msu_game.set_msu1_available(false);
+        }
         starfox::audio::Spc700Audio boot_audio;
         bool heard_start_sound = false;
         const auto drive_boot = [&](const starfox::input::TickInput& input) {
@@ -7865,8 +7935,25 @@ int main(int argc, char** argv) {
         require(boot_game.swap_face_buttons(),
                 "face-button pairs could not be swapped");
         drive_boot({0, starfox::input::down, 0});
-        require(boot_game.pregame_selection() == 6U,
-                "pre-game cursor did not reach MUSIC VOLUME");
+#if !defined(__3DS__)
+        require(boot_game.pregame_selection() == 18U,"pre-game cursor did not reach Audio");
+        drive_boot({0,starfox::input::a,0});
+        require(boot_game.pregame_page()==starfox::simulation::PregamePage::audio
+            && boot_game.pregame_selection()==0,"Audio submenu did not open");
+        drive_boot({0,starfox::input::left,0});
+        require(boot_game.audio_output_options().mode==starfox::audio::OutputMode::surround,"headphone surround reverse wrap failed");
+        drive_boot({0,starfox::input::right,0});
+        require(boot_game.audio_output_options().mode==starfox::audio::OutputMode::stereo,"audio output mode wrap failed");
+        drive_boot({0,starfox::input::down,0});
+        drive_boot({0,starfox::input::left,0});
+        require(boot_game.audio_output_options().master_volume==90,"master volume menu failed");
+        drive_boot({0,starfox::input::right,0});
+        drive_boot({0,starfox::input::down,0});
+        require(boot_game.pregame_selection() == 2U,
+                "Audio cursor did not reach MUSIC VOLUME");
+#else
+        require(boot_game.pregame_selection()==6U,"3DS legacy MUSIC VOLUME row changed");
+#endif
         require(boot_game.music_volume() == 100U,
                 "pre-game music volume did not default to 100 percent");
         drive_boot({starfox::input::left, starfox::input::left, 0});
@@ -7881,7 +7968,12 @@ int main(int argc, char** argv) {
                 "pre-game music volume did not step right after release");
         drive_boot({0, 0, starfox::input::right});
         drive_boot({0, starfox::input::down, 0});
-        require(boot_game.pregame_selection() == 7U
+        require(boot_game.pregame_selection() ==
+#if defined(__3DS__)
+                    7U
+#else
+                    3U
+#endif
                     && boot_game.sfx_volume() == 100U,
                 "pre-game cursor did not reach default SFX VOLUME");
         drive_boot({0, starfox::input::left, 0});
@@ -7890,6 +7982,35 @@ int main(int argc, char** argv) {
         drive_boot({0, starfox::input::right, 0});
         require(boot_game.sfx_volume() == 100U,
                 "pre-game SFX volume did not step right by 10 percent");
+#if !defined(__3DS__)
+        const auto audio_experience=boot_game.experience();
+        boot_game.set_experience(starfox::simulation::Experience::starfox2);
+        drive_boot({0,starfox::input::up,0});drive_boot({0,starfox::input::left,0});
+        require(boot_game.music_volume()==100 && boot_game.sfx_volume()==100,"SF2 Audio Mix changed separate stems");
+        drive_boot({0,starfox::input::down,0});drive_boot({0,starfox::input::left,0});
+        require(boot_game.sfx_volume()==90 && boot_game.music_volume()==100,"SF2 combined Game Volume changed");
+        drive_boot({0,starfox::input::right,0});boot_game.set_experience(audio_experience);
+        drive_boot({0,starfox::input::down,0});
+        for(unsigned i=0;i<8;++i)drive_boot({0,starfox::input::right,0});
+        require(boot_game.audio_output_options().stereo_width==150,"stereo width did not clamp at 150 percent");
+        drive_boot({0,starfox::input::down,0});drive_boot({0,starfox::input::a,0});
+        require(boot_game.audio_output_options().night_mode,"night mode menu toggle failed");
+        const auto before_audio_host=boot_game.save_state();
+        const starfox::audio::OutputOptions host_audio{starfox::audio::OutputMode::mono,37,42,false};
+        boot_game.set_audio_output_options(host_audio);
+        require(boot_game.save_state()==before_audio_host,"host audio options changed cartridge archive format");
+        const auto audio_restored=boot_game.restored_state(before_audio_host);
+        require(audio_restored->audio_output_options()==host_audio
+            && audio_restored->pregame_page()==starfox::simulation::PregamePage::audio,
+            "state restore overwrote current host audio preferences");
+        boot_game.set_audio_output_options({});
+        drive_boot({0,starfox::input::down,0});drive_boot({0,starfox::input::a,0});
+        require(boot_game.pregame_page()==starfox::simulation::PregamePage::options
+            && boot_game.pregame_selection()==18,"Audio BACK did not retain Options selection");
+        drive_boot({0,starfox::input::a,0});drive_boot({0,starfox::input::b,0});
+        require(boot_game.pregame_page()==starfox::simulation::PregamePage::options
+            && boot_game.pregame_selection()==18,"Audio B did not return to Options");
+#endif
         drive_boot({0, starfox::input::down, 0});
         require(boot_game.pregame_selection() == 8U,
                 "pre-game cursor did not reach CONTROLLER");

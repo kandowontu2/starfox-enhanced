@@ -1,5 +1,6 @@
 #include "starfox/app/runtime_input.hpp"
 #include "starfox/app/atomic_file.hpp"
+#include "starfox/simulation/experience.hpp"
 
 #include "starfox/input/buttons.hpp"
 #include "starfox/render/asteroid_models.hpp"
@@ -1079,7 +1080,19 @@ bool load_pregame_settings(
             found[5] = value >= 0 && value <= 7;
         } else if (name == "EXPERIENCE") {
             loaded.experience = static_cast<std::uint8_t>(value);
-            found[6] = value >= 0 && value <= 1;
+            found[6] = starfox::simulation::valid_experience_id(value);
+        } else if(name=="AUDIO_OUTPUT_MODE") {
+            if(value<0 || value>2)return false;
+            loaded.audio_output_options.mode=static_cast<audio::OutputMode>(value);
+        } else if(name=="AUDIO_MASTER_VOLUME") {
+            if(value<0 || value>100)return false;
+            loaded.audio_output_options.master_volume=static_cast<std::uint8_t>(value);
+        } else if(name=="AUDIO_STEREO_WIDTH") {
+            if(value<0 || value>150)return false;
+            loaded.audio_output_options.stereo_width=static_cast<std::uint8_t>(value);
+        } else if(name=="AUDIO_NIGHT_MODE") {
+            if(value<0 || value>1)return false;
+            loaded.audio_output_options.night_mode=value!=0;
         } else if (name == "MUSIC_VOLUME") {
             loaded.music_volume = static_cast<std::uint8_t>(value);
             found[14] = value >= 0 && value <= 100;
@@ -1167,7 +1180,9 @@ bool save_pregame_settings(
         || (settings.stereo_crosshair_depth && settings.stereo_crosshair_depth<16)
         || (settings.selected_level != 0U && (settings.selected_level < 11U
             || settings.selected_level > 79U || settings.selected_level % 10U == 0U))
-        || settings.language > 5U || settings.experience > 1U || settings.music_volume > 100U
+        || settings.language > 5U || !starfox::simulation::valid_experience_id(settings.experience)
+        || settings.music_volume > 100U
+        || audio::sanitize_output_options(settings.audio_output_options)!=settings.audio_output_options
         || settings.sfx_volume > 100U || settings.render_scale > 9U || settings.model_smoothing > 3U
         || settings.gpu_renderer > 2U
         || settings.asteroid_models >= render::asteroid_model_mode_count) {
@@ -1263,6 +1278,10 @@ bool save_pregame_settings(
            << static_cast<unsigned>(settings.crosshair_colour) << '\n'
            << "MUSIC_VOLUME "
            << static_cast<unsigned>(settings.music_volume) << '\n'
+           << "AUDIO_OUTPUT_MODE " << static_cast<unsigned>(settings.audio_output_options.mode) << '\n'
+           << "AUDIO_MASTER_VOLUME " << static_cast<unsigned>(settings.audio_output_options.master_volume) << '\n'
+           << "AUDIO_STEREO_WIDTH " << static_cast<unsigned>(settings.audio_output_options.stereo_width) << '\n'
+           << "AUDIO_NIGHT_MODE " << static_cast<unsigned>(settings.audio_output_options.night_mode) << '\n'
            << "SFX_VOLUME "
            << static_cast<unsigned>(settings.sfx_volume) << '\n'
            << "RENDER_SCALE "

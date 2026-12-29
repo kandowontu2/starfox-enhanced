@@ -1,6 +1,6 @@
 cmake_minimum_required(VERSION 3.22)
 
-project(starfox_enhanced VERSION 0.0.8.8 LANGUAGES CXX)
+project(starfox_enhanced VERSION 0.9.0 LANGUAGES CXX)
 include(cmake/ReleaseVersion.cmake)
 
 # The PS5 payload SDK toolchain (cmake/toolchains/ps5-radv.cmake) sets PROSPERO.
@@ -112,6 +112,12 @@ set(STARFOX_ORIGINAL_PATCH_FILE
 set(STARFOX_EX_PATCH_FILE
     "${CMAKE_CURRENT_SOURCE_DIR}/assets/patches/starfox-ex-v12.bps"
     CACHE FILEPATH "Star Fox EX BPS delta for a clean Star Fox USA v1.2 ROM")
+set(STARFOX2_PATCH_FILE "${CMAKE_CURRENT_SOURCE_DIR}/assets/patches/starfox2-retail-to-source.bps")
+set(STARFOX2_SYMBOLS_FILE "${CMAKE_CURRENT_SOURCE_DIR}/assets/symbols/starfox2.txt")
+set(STARFOX2_JAPAN_PATCH_FILE "${CMAKE_CURRENT_SOURCE_DIR}/assets/patches/starfox2-japan-to-usa.bps")
+set(STARFOX2_RESOURCE_FILES "${STARFOX2_PATCH_FILE}" "${STARFOX2_SYMBOLS_FILE}" "${STARFOX2_JAPAN_PATCH_FILE}")
+set(STARFOX2_RESOURCE_ARGS --resource "130=${STARFOX2_PATCH_FILE}"
+    --resource "131=${STARFOX2_SYMBOLS_FILE}" --resource "132=${STARFOX2_JAPAN_PATCH_FILE}")
 if(WIN32)
     set(STARFOX_RETAIL_ROM_DIR "C:/NTSC-US Super Nintendo System Roms"
         CACHE PATH "Directory searched for clean retail validation ROMs")
@@ -264,12 +270,23 @@ add_library(starfox_core
     src/audio/parallel_stem_executor.cpp
     src/audio/msu1_audio.cpp
     src/audio/msu1_pack.cpp
+    src/audio/output_processor.cpp
     src/audio/spc700_audio.cpp
+    src/audio/starfox2_audio.cpp
     src/assets/bps.cpp
     src/assets/decrunch.cpp
     src/assets/rom.cpp
     src/assets/runtime_bundle.cpp
     src/assets/runtime_import.cpp
+    src/assets/starfox2_bundle.cpp
+    src/assets/starfox2_localization.cpp
+    src/assets/starfox2_artwork.cpp
+    src/simulation/superfx.cpp
+    src/simulation/starfox2_session.cpp
+    src/render/starfox2_frame.cpp
+    src/render/starfox2_presentation.cpp
+    src/render/starfox2_effects.cpp
+    third_party/ares_gsu/gsu.cpp
     src/assets/shape_decoder.cpp
     src/assets/hipoly_arwing.cpp
     src/render/background_renderer.cpp
@@ -344,6 +361,13 @@ if(IOS)
 endif()
 target_include_directories(starfox_core SYSTEM PRIVATE "${dr_libs_SOURCE_DIR}")
 target_compile_features(starfox_core PUBLIC cxx_std_20)
+# Generated CPU blocks produce more COMDAT sections than standard COFF permits.
+set_property(SOURCE src/simulation/wdc65816.cpp src/simulation/superfx.cpp APPEND
+    PROPERTY COMPILE_OPTIONS "$<$<CXX_COMPILER_ID:MSVC>:/bigobj>")
+if(MINGW AND CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+    set_property(SOURCE src/simulation/wdc65816.cpp src/simulation/superfx.cpp APPEND
+        PROPERTY COMPILE_OPTIONS "-Wa,-mbig-obj")
+endif()
 find_package(Threads REQUIRED)
 target_link_libraries(starfox_core PRIVATE
     retro_cpu_65816 snes_spc_core Threads::Threads)
@@ -1083,7 +1107,7 @@ if(STARFOX_BUILD_RUNTIME)
         set(STARFOX_UWP_MANIFEST
             "${CMAKE_CURRENT_BINARY_DIR}/Package.appxmanifest")
         # Native package revision is monotonic and separate from public tags.
-        set(STARFOX_UWP_BUILD_REVISION "11" CACHE STRING
+        set(STARFOX_UWP_BUILD_REVISION "12" CACHE STRING
             "Fourth component of the Xbox UWP package version")
         if(NOT STARFOX_UWP_BUILD_REVISION MATCHES "^[0-9]+$")
             message(FATAL_ERROR
@@ -1120,6 +1144,10 @@ if(STARFOX_BUILD_RUNTIME)
         # The packaged runtime reports failures through a native message box;
         # it should not open a second console window beside the game.
         set_target_properties(starfox_pc PROPERTIES WIN32_EXECUTABLE TRUE)
+        if(MSVC AND NOT WINDOWS_STORE)
+            # The desktop runtime defines main, even with the GUI subsystem.
+            target_link_options(starfox_pc PRIVATE /ENTRY:mainCRTStartup /STACK:16777216)
+        endif()
     endif()
     if(SWITCH)
         # The public libnx SDL3 backend uses switch-mesa's EGL/GLES renderer.
@@ -1317,7 +1345,7 @@ if(STARFOX_BUILD_RUNTIME)
             # Apple bundle versions accept three components, not our four-part
             # release tag. Keep the marketing series and increment the build.
             MACOSX_BUNDLE_SHORT_VERSION_STRING "${PROJECT_VERSION_MAJOR}.${PROJECT_VERSION_MINOR}.${PROJECT_VERSION_PATCH}"
-            MACOSX_BUNDLE_BUNDLE_VERSION "0.0.811"
+            MACOSX_BUNDLE_BUNDLE_VERSION "0.9.0"
             MACOSX_BUNDLE_INFO_PLIST
                 "${CMAKE_CURRENT_SOURCE_DIR}/platform/apple/Info.plist.in")
     endif()
@@ -1444,7 +1472,7 @@ if(STARFOX_BUILD_RUNTIME)
             # runner RAM. Compile each resource in a bounded translation unit.
             list(APPEND STARFOX_EMBED_CHUNK_ARGS --split-dir
                 "${CMAKE_CURRENT_BINARY_DIR}/generated")
-            foreach(resource_id IN ITEMS 101 102 108 109 120 121 122 123 124 125 126)
+            foreach(resource_id IN ITEMS 101 102 108 109 120 121 122 123 124 125 126 130 131 132)
                 list(APPEND STARFOX_EMBED_SPLIT_OUTPUTS
                     "${CMAKE_CURRENT_BINARY_DIR}/generated/embedded_resource_${resource_id}.cpp")
             endforeach()
@@ -1471,10 +1499,12 @@ if(STARFOX_BUILD_RUNTIME)
                 --resource "124=${STARFOX_RETAIL_EUROPE_V10_PATCH_FILE}"
                 --resource "125=${STARFOX_RETAIL_EUROPE_V11_PATCH_FILE}"
                 --resource "126=${STARFOX_RETAIL_GERMANY_V10_PATCH_FILE}"
+                ${STARFOX2_RESOURCE_ARGS}
                 ${STARFOX_EMBED_BACKDROP_ARGS}
             DEPENDS
                 "${CMAKE_CURRENT_SOURCE_DIR}/tools/embed_runtime_assets.py"
                 ${STARFOX_EMBED_BACKDROP_FILES}
+                ${STARFOX2_RESOURCE_FILES}
                 "${STARFOX_ORIGINAL_PATCH_FILE}"
                 "${STARFOX_SYMBOLS_FILE}"
                 "${STARFOX_EX_PATCH_FILE}"
@@ -1520,7 +1550,9 @@ if(STARFOX_BUILD_RUNTIME)
                     --resource "124=${STARFOX_RETAIL_EUROPE_V10_PATCH_FILE}"
                     --resource "125=${STARFOX_RETAIL_EUROPE_V11_PATCH_FILE}"
                     --resource "126=${STARFOX_RETAIL_GERMANY_V10_PATCH_FILE}"
+                    ${STARFOX2_RESOURCE_ARGS}
                 DEPENDS tools/embed_runtime_assets.py
+                    ${STARFOX2_RESOURCE_FILES}
                     "${STARFOX_ORIGINAL_PATCH_FILE}" "${STARFOX_SYMBOLS_FILE}"
                     "${STARFOX_EX_PATCH_FILE}" "${STARFOX_EX_SYMBOLS_FILE}"
                     "${STARFOX_RETAIL_JAPAN_V10_PATCH_FILE}" "${STARFOX_RETAIL_JAPAN_V11_PATCH_FILE}"
@@ -1586,6 +1618,7 @@ if(STARFOX_BUILD_RUNTIME)
             target_sources(starfox_pc PRIVATE
                 $<TARGET_OBJECTS:starfox_runtime_resources>)
             set_property(SOURCE "${CMAKE_CURRENT_BINARY_DIR}/starfox_assets.rc" APPEND PROPERTY OBJECT_DEPENDS
+                ${STARFOX2_RESOURCE_FILES}
                 "${CMAKE_CURRENT_SOURCE_DIR}/assets/enhanced-backdrops/alpine-day-v2.png"
                 "${CMAKE_CURRENT_SOURCE_DIR}/assets/enhanced-backdrops/macbeth-dusk-v1.png"
                 "${CMAKE_CURRENT_SOURCE_DIR}/assets/enhanced-backdrops/storm-night-v1.png"
@@ -1720,6 +1753,160 @@ if(STARFOX_BUILD_TESTS)
         add_test(NAME starfox_native_metal_provider_${variant}_tests
             COMMAND starfox_native_metal_provider_${variant}_tests)
     endforeach()
+    add_executable(starfox2_bundle_tests tests/starfox2_bundle_tests.cpp)
+    add_executable(starfox2_audio_tests tests/starfox2_audio_tests.cpp)
+    target_link_libraries(starfox2_audio_tests PRIVATE starfox_core)
+    add_test(NAME starfox2_audio COMMAND starfox2_audio_tests)
+    # Standalone: changing output DSP need not rebuild the emulator/core.
+    add_executable(starfox_audio_output_tests tests/audio_output_tests.cpp src/audio/output_processor.cpp)
+    target_include_directories(starfox_audio_output_tests PRIVATE include)
+    target_compile_features(starfox_audio_output_tests PRIVATE cxx_std_20)
+    add_test(NAME starfox_audio_output COMMAND starfox_audio_output_tests)
+    add_executable(starfox_emissive_shapes_tests tests/emissive_shapes_tests.cpp src/assets/rom.cpp)
+    target_include_directories(starfox_emissive_shapes_tests PRIVATE include)
+    target_compile_features(starfox_emissive_shapes_tests PRIVATE cxx_std_20)
+    add_test(NAME starfox_emissive_shapes COMMAND starfox_emissive_shapes_tests)
+    add_executable(starfox_visible_model_surfaces_tests tests/visible_model_surfaces_tests.cpp)
+    target_include_directories(starfox_visible_model_surfaces_tests PRIVATE include)
+    target_compile_features(starfox_visible_model_surfaces_tests PRIVATE cxx_std_20)
+    add_test(NAME starfox_visible_model_surfaces COMMAND starfox_visible_model_surfaces_tests)
+    add_executable(starfox2_video_tests tests/starfox2_video_tests.cpp)
+    target_link_libraries(starfox2_video_tests PRIVATE starfox_core)
+    add_test(NAME starfox2_video COMMAND starfox2_video_tests)
+    add_executable(starfox2_session_check tools/check_starfox2_session.cpp)
+    target_link_libraries(starfox2_session_check PRIVATE starfox_core)
+    add_executable(starfox2_campaign_check tools/check_starfox2_campaign.cpp)
+    target_link_libraries(starfox2_campaign_check PRIVATE starfox_core)
+    add_executable(starfox2_encounter_check tools/check_starfox2_encounters.cpp)
+    target_link_libraries(starfox2_encounter_check PRIVATE starfox_core)
+    if(MSVC)
+        target_link_options(starfox2_encounter_check PRIVATE /STACK:16777216)
+    elseif(MINGW)
+        target_link_options(starfox2_encounter_check PRIVATE "-Wl,--stack,16777216")
+    endif()
+    add_executable(starfox_classic_native_check tools/check_classic_native.cpp)
+    target_link_libraries(starfox_classic_native_check PRIVATE starfox_core)
+    if(MSVC)
+        target_link_options(starfox_classic_native_check PRIVATE /STACK:16777216)
+    elseif(MINGW)
+        target_link_options(starfox_classic_native_check PRIVATE "-Wl,--stack,16777216")
+    endif()
+    foreach(component IN ITEMS presentation effects ray_scene)
+        add_executable(starfox2_${component}_tests tests/starfox2_${component}_tests.cpp)
+        target_link_libraries(starfox2_${component}_tests PRIVATE starfox_core)
+        add_test(NAME starfox2_${component} COMMAND starfox2_${component}_tests)
+    endforeach()
+    add_executable(starfox2_localization_tests tests/starfox2_localization_tests.cpp)
+    target_link_libraries(starfox2_localization_tests PRIVATE starfox_core)
+    add_executable(starfox2_compositor_tests tests/starfox2_compositor_tests.cpp)
+    target_link_libraries(starfox2_compositor_tests PRIVATE starfox_core)
+    add_test(NAME starfox2_compositor COMMAND starfox2_compositor_tests)
+    add_executable(starfox2_session_tests tests/starfox2_session_tests.cpp)
+    target_link_libraries(starfox2_session_tests PRIVATE starfox_core)
+    add_executable(starfox2_frontend_tests tests/starfox2_frontend_tests.cpp)
+    target_link_libraries(starfox2_frontend_tests PRIVATE starfox_core)
+    if(EXISTS "${STARFOX_ROM_FILE}" AND EXISTS "${STARFOX_SYMBOLS_FILE}")
+        add_test(NAME starfox2_frontend COMMAND starfox2_frontend_tests
+            "${STARFOX_ROM_FILE}" "${STARFOX_SYMBOLS_FILE}")
+    endif()
+    add_executable(starfox2_artwork_tests tests/starfox2_artwork_tests.cpp)
+    target_link_libraries(starfox2_artwork_tests PRIVATE starfox_core)
+    add_executable(starfox_reverse_crunch_tests tests/reverse_crunch_tests.cpp)
+    target_link_libraries(starfox_reverse_crunch_tests PRIVATE starfox_core)
+    if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/upstream-ultrastarfox2/SF2.SFC"
+       AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/upstream-ultrastarfox2/SYMBOLS.TXT")
+        add_test(NAME starfox2_source_flow COMMAND starfox2_session_check
+            "${CMAKE_CURRENT_SOURCE_DIR}/upstream-ultrastarfox2/SF2.SFC"
+            "${CMAKE_CURRENT_SOURCE_DIR}/upstream-ultrastarfox2/SYMBOLS.TXT" 4000)
+        add_test(NAME starfox2_source_gameplay COMMAND starfox2_session_check
+            "${CMAKE_CURRENT_SOURCE_DIR}/upstream-ultrastarfox2/SF2.SFC"
+            "${CMAKE_CURRENT_SOURCE_DIR}/upstream-ultrastarfox2/SYMBOLS.TXT" 8000 --gameplay)
+        add_test(NAME starfox2_planet_walker COMMAND starfox2_session_check
+            "${CMAKE_CURRENT_SOURCE_DIR}/upstream-ultrastarfox2/SF2.SFC"
+            "${CMAKE_CURRENT_SOURCE_DIR}/upstream-ultrastarfox2/SYMBOLS.TXT" 10000 --walker)
+        add_test(NAME starfox2_meteor_bomb COMMAND starfox2_session_check
+            "${CMAKE_CURRENT_SOURCE_DIR}/upstream-ultrastarfox2/SF2.SFC"
+            "${CMAKE_CURRENT_SOURCE_DIR}/upstream-ultrastarfox2/SYMBOLS.TXT" 12000 --meteor)
+        add_test(NAME starfox2_meteor_fireball COMMAND starfox2_session_check
+            "${CMAKE_CURRENT_SOURCE_DIR}/upstream-ultrastarfox2/SF2.SFC"
+            "${CMAKE_CURRENT_SOURCE_DIR}/upstream-ultrastarfox2/SYMBOLS.TXT" 12000 --meteor-fireball)
+        set_tests_properties(starfox2_meteor_bomb starfox2_meteor_fireball
+            PROPERTIES ENVIRONMENT "STARFOX2_SEED_DELAY=60")
+        add_test(NAME starfox2_campaign COMMAND starfox2_campaign_check
+            "${CMAKE_CURRENT_SOURCE_DIR}/upstream-ultrastarfox2/SF2.SFC"
+            "${CMAKE_CURRENT_SOURCE_DIR}/upstream-ultrastarfox2/SYMBOLS.TXT"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/starfox2-campaign.txt")
+        add_test(NAME starfox2_initials_audio COMMAND starfox2_campaign_check
+            "${CMAKE_CURRENT_SOURCE_DIR}/upstream-ultrastarfox2/SF2.SFC"
+            "${CMAKE_CURRENT_SOURCE_DIR}/upstream-ultrastarfox2/SYMBOLS.TXT"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/starfox2-campaign.txt" --check-initials)
+        set_tests_properties(starfox2_campaign starfox2_initials_audio PROPERTIES LABELS "integration;long")
+        add_test(NAME starfox2_encounter_smoke COMMAND starfox2_encounter_check
+            "${CMAKE_CURRENT_SOURCE_DIR}/upstream-ultrastarfox2/SF2.SFC"
+            "${CMAKE_CURRENT_SOURCE_DIR}/upstream-ultrastarfox2/SYMBOLS.TXT"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/starfox2-campaign.txt" 1 0 768 --native)
+        add_test(NAME starfox2_encounter_difficulty1 COMMAND starfox2_encounter_check
+            "${CMAKE_CURRENT_SOURCE_DIR}/upstream-ultrastarfox2/SF2.SFC"
+            "${CMAKE_CURRENT_SOURCE_DIR}/upstream-ultrastarfox2/SYMBOLS.TXT"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/starfox2-difficulty1-entry.txt" 1 0 768 --native)
+        set_tests_properties(starfox2_encounter_smoke starfox2_encounter_difficulty1
+            PROPERTIES LABELS "integration;stress" TIMEOUT 300)
+        set_tests_properties(starfox2_encounter_difficulty1 PROPERTIES
+            FAIL_REGULAR_EXPRESSION "difficulty=0;difficulty=2")
+        option(STARFOX2_FULL_STRESS "Run the long native SF2 campaign and direction matrix" OFF)
+        if(STARFOX2_FULL_STRESS)
+            find_package(Python3 REQUIRED COMPONENTS Interpreter)
+            add_test(NAME starfox2_stress_inventory COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/sf2_stress_inventory.py" --self-test --summary)
+            add_test(NAME starfox2_full_stress COMMAND "${Python3_EXECUTABLE}" -B
+                "${CMAKE_CURRENT_SOURCE_DIR}/tools/stress_starfox2.py" $<TARGET_FILE:starfox2_encounter_check>)
+            set_tests_properties(starfox2_full_stress PROPERTIES LABELS "integration;stress;long"
+                RUN_SERIAL TRUE DEPENDS starfox2_stress_inventory)
+        endif()
+        add_executable(starfox2_composed_scene_tests tests/starfox2_composed_scene_tests.cpp)
+        target_link_libraries(starfox2_composed_scene_tests PRIVATE starfox_core)
+        add_test(NAME starfox2_composed_scene COMMAND starfox2_composed_scene_tests
+            "${CMAKE_CURRENT_SOURCE_DIR}/upstream-ultrastarfox2/SF2.SFC"
+            "${CMAKE_CURRENT_SOURCE_DIR}/upstream-ultrastarfox2/SYMBOLS.TXT"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/starfox2-campaign.txt")
+        add_test(NAME starfox2_source_presentation COMMAND starfox2_presentation_tests
+            "${CMAKE_CURRENT_SOURCE_DIR}/upstream-ultrastarfox2/SF2.SFC"
+            "${CMAKE_CURRENT_SOURCE_DIR}/upstream-ultrastarfox2/SYMBOLS.TXT"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/starfox2-campaign.txt")
+        add_test(NAME starfox2_localization COMMAND starfox2_localization_tests
+            "${CMAKE_CURRENT_SOURCE_DIR}/upstream-ultrastarfox2/SF2.SFC"
+            "${CMAKE_CURRENT_SOURCE_DIR}/upstream-ultrastarfox2/SYMBOLS.TXT")
+        add_test(NAME starfox2_session COMMAND starfox2_session_tests
+            "${CMAKE_CURRENT_SOURCE_DIR}/upstream-ultrastarfox2/SF2.SFC"
+            "${CMAKE_CURRENT_SOURCE_DIR}/upstream-ultrastarfox2/SYMBOLS.TXT")
+        add_test(NAME starfox2_artwork COMMAND starfox2_artwork_tests
+            "${CMAKE_CURRENT_SOURCE_DIR}/upstream-ultrastarfox2/SF2.SFC"
+            "${CMAKE_CURRENT_SOURCE_DIR}/upstream-ultrastarfox2/SYMBOLS.TXT")
+        add_test(NAME starfox_reverse_crunch COMMAND starfox_reverse_crunch_tests
+            "${CMAKE_CURRENT_SOURCE_DIR}/upstream-ultrastarfox2/SF2.SFC"
+            "${CMAKE_CURRENT_SOURCE_DIR}/upstream-ultrastarfox2/SYMBOLS.TXT")
+    endif()
+    add_executable(starfox_superfx_tests tests/superfx_tests.cpp)
+    target_link_libraries(starfox_superfx_tests PRIVATE starfox_core)
+    add_test(NAME starfox_superfx COMMAND starfox_superfx_tests)
+    add_executable(starfox2_screen_tests tests/starfox2_screen_tests.cpp)
+    target_include_directories(starfox2_screen_tests PRIVATE include)
+    target_compile_features(starfox2_screen_tests PRIVATE cxx_std_20)
+    add_test(NAME starfox2_screen COMMAND starfox2_screen_tests)
+    add_executable(starfox_wram_execution_tests tests/wdc65816_wram_tests.cpp)
+    target_link_libraries(starfox_wram_execution_tests PRIVATE starfox_core)
+    add_test(NAME starfox_wram_execution COMMAND starfox_wram_execution_tests)
+    add_executable(starfox_owned_65816_step_tests tests/owned_65816_step_tests.cpp)
+    target_compile_features(starfox_owned_65816_step_tests PRIVATE cxx_std_20)
+    target_include_directories(starfox_owned_65816_step_tests PRIVATE include)
+    target_link_libraries(starfox_owned_65816_step_tests PRIVATE retro_cpu_65816)
+    add_test(NAME starfox_owned_65816_step COMMAND starfox_owned_65816_step_tests)
+    target_link_libraries(starfox2_bundle_tests PRIVATE starfox_core)
+    add_test(NAME starfox2_bundle_validation COMMAND starfox2_bundle_tests)
+    if(EXISTS "${STARFOX_RETAIL_ROM_DIR}/Star Fox 2 (USA, Europe).sfc")
+        add_test(NAME starfox2_bundle_retail COMMAND starfox2_bundle_tests
+            "${STARFOX_RETAIL_ROM_DIR}/Star Fox 2 (USA, Europe).sfc")
+    endif()
     add_executable(starfox_sr_platform_policy_tests tests/sr_platform_policy_tests.cpp)
     target_include_directories(starfox_sr_platform_policy_tests PRIVATE include)
     target_compile_features(starfox_sr_platform_policy_tests PRIVATE cxx_std_20)

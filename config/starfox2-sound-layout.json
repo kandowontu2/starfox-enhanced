@@ -1,0 +1,378 @@
+{
+  "source_commit": "02499a4",
+  "retail_crc32": "87653732",
+  "files": [
+    {
+      "file": "FOX2SND.BIN",
+      "offset": 851968,
+      "size": 11905,
+      "git_blob": "3992a2c2e0a653594088f0692e070a982646f6fe"
+    },
+    {
+      "file": "SDSE1.BIN",
+      "offset": 863873,
+      "size": 18736,
+      "git_blob": "ab600afe44a345d96816a932e3b43f8d4d42604b"
+    },
+    {
+      "file": "SDSE2.BIN",
+      "offset": 882609,
+      "size": 5406,
+      "git_blob": "d3249bc7ce97b3fcf5f2f1163c14a82691226e78"
+    },
+    {
+      "file": "FFSET1.BIN",
+      "offset": 888015,
+      "size": 33,
+      "git_blob": "ebf7e2a2582786ea36157ce6483ccda8dd4982c1"
+    },
+    {
+      "file": "FFSET2.BIN",
+      "offset": 888048,
+      "size": 33,
+      "git_blob": "9d180c48b1e10168c367d5527cda8219ada030ea"
+    },
+    {
+      "file": "SPSET1.BIN",
+      "offset": 888081,
+      "size": 39,
+      "git_blob": "86ed7882f0b364f49b342ed2d12725284de35157"
+    },
+    {
+      "file": "SPSET2.BIN",
+      "offset": 888120,
+      "size": 39,
+      "git_blob": "0ed3d204c2c73bb8e648d7577f57ca640edaeae0"
+    },
+    {
+      "file": "GGSET1.BIN",
+      "offset": 888159,
+      "size": 41,
+      "git_blob": "d97a29f7aeb94dbf26c2f2b16e39cb8f9668c067"
+    },
+    {
+      "file": "GGSET2.BIN",
+      "offset": 888200,
+      "size": 41,
+      "git_blob": "bb372bdd491076fa3053ee66c3ce3b95adf6644f"
+    },
+    {
+      "file": "FOXVOX.BIN",
+      "offset": 888241,
+      "size": 66,
+      "git_blob": "34654c9d69e6757cce4370af918f6503526f2307"
+    },
+    {
+      "file": "FALVOX.BIN",
+      "offset": 888307,
+      "size": 57,
+      "git_blob": "f5ab95580c4b51aeded567ef35e594e01e1dac01"
+    },
+    {
+      "file": "PEPVOX.BIN",
+      "offset": 888364,
+      "size": 67,
+      "git_blob": "5d29f7ac3a8972b853a3fd8c7ef7863350e8ba5b"
+    },
+    {
+      "file": "SLPVOX.BIN",
+      "offset": 888431,
+      "size": 135,
+      "git_blob": "8791538fd6f3732a5137038af313822eeca51325"
+    },
+    {
+      "file": "GA1VOX.BIN",
+      "offset": 888566,
+      "size": 60,
+      "git_blob": "b87baf017a88a17ee882829efbee99b252b038e6"
+    },
+    {
+      "file": "GA2VOX.BIN",
+      "offset": 888626,
+      "size": 78,
+      "git_blob": "a45ba947663f2ff360e9cf413a418b6f8a989c4e"
+    },
+    {
+      "file": "MUSIC01.BIN",
+      "offset": 888704,
+      "size": 3841,
+      "git_blob": "6d2ccf3e37fefaba0a962da272a80e34a8f2d050"
+    },
+    {
+      "file": "MUSIC02.BIN",
+      "offset": 892545,
+      "size": 3891,
+      "git_blob": "e2fb4180b25daf64c3d82816089fafe350afd4e5"
+    },
+    {
+      "file": "MUSIC03.BIN",
+      "offset": 896436,
+      "size": 2006,
+      "git_blob": "9f617584fb23f26bdb4e0b2bcff54f5cca3662d9"
+    },
+    {
+      "file": "MUSIC04.BIN",
+      "offset": 898442,
+      "size": 590,
+      "git_blob": "dbe57b186bc15450fee9a5b99efba9084cb0540a"
+    },
+    {
+      "file": "MUSIC05.BIN",
+      "offset": 899032,
+      "size": 4391,
+      "git_blob": "321359cda9eabfbe576df263de7720f4ee9e7e20"
+    },
+    {
+      "file": "MUSIC06.BIN",
+      "offset": 903423,
+      "size": 3414,
+      "git_blob": "1cdfc8b224c6d83d8aac3cf376ec714a73079598"
+    },
+    {
+      "file": "MUSIC07.BIN",
+      "offset": 906837,
+      "size": 3074,
+      "git_blob": "619f69fd790146c2c33703f89c0cba9fb31949b7"
+    },
+    {
+      "file": "MUSIC08.BIN",
+      "offset": 909911,
+      "size": 4476,
+      "git_blob": "28d28f8e4d1408346d6546a85fb766e170a83251"
+    },
+    {
+      "file": "MUSIC09.BIN",
+      "offset": 914387,
+      "size": 3641,
+      "git_blob": "d094cbe35ad081366c738cde56db23d0e09ae595"
+    },
+    {
+      "file": "MUSIC10.BIN",
+      "offset": 918028,
+      "size": 4416,
+      "git_blob": "53e62f00a6cc46336bae81a560de0d57b230ec39"
+    },
+    {
+      "file": "MUSIC11.BIN",
+      "offset": 922444,
+      "size": 3849,
+      "git_blob": "b9855cc0a6b7c675e39b9707b07ee778bc13983e"
+    },
+    {
+      "file": "MUSIC12.BIN",
+      "offset": 926293,
+      "size": 2646,
+      "git_blob": "a27a57b7a1128949d1dd8425d25a13d27ec62974"
+    },
+    {
+      "file": "MUSIC13.BIN",
+      "offset": 928939,
+      "size": 5573,
+      "git_blob": "1c60a92a5529e2d7250e235f9f288d9dcb7f34d8"
+    },
+    {
+      "file": "MUSIC14.BIN",
+      "offset": 934512,
+      "size": 2320,
+      "git_blob": "c040933cc016edf1fb4bc6210c3366c6c854c756"
+    },
+    {
+      "file": "MUSIC15.BIN",
+      "offset": 936832,
+      "size": 3134,
+      "git_blob": "4d60cff4feec193827366c788b20ac0b065d3a58"
+    },
+    {
+      "file": "MUSIC16.BIN",
+      "offset": 939966,
+      "size": 1786,
+      "git_blob": "604f7aceaa35ecfd11c2059e212336cb4dbf09d2"
+    },
+    {
+      "file": "MUSIC17.BIN",
+      "offset": 941752,
+      "size": 2471,
+      "git_blob": "f7e6216028af1c641001c1418ee393e558a28b86"
+    },
+    {
+      "file": "MUSIC18.BIN",
+      "offset": 944223,
+      "size": 4337,
+      "git_blob": "6f1f202ff98dc8430130dff4d8ddfbddec20ae11"
+    },
+    {
+      "file": "MUSIC18B.BIN",
+      "offset": 948560,
+      "size": 1324,
+      "git_blob": "b0d39fe4b5a201780418dd800f74e708a7d833c1"
+    },
+    {
+      "file": "MUSIC19.BIN",
+      "offset": 949884,
+      "size": 6985,
+      "git_blob": "7b66c3b1d823546da575e79c6b915ea5d3717b3d"
+    },
+    {
+      "file": "MUSIC20.BIN",
+      "offset": 956869,
+      "size": 2185,
+      "git_blob": "f858883a93e3f8c0e79f49193559190f98e18ec9"
+    },
+    {
+      "file": "MUSIC21.BIN",
+      "offset": 959054,
+      "size": 520,
+      "git_blob": "06cac0d0b2cea3c7453a0c3471f04481a53480b6"
+    },
+    {
+      "file": "MUSIC22.BIN",
+      "offset": 959574,
+      "size": 1872,
+      "git_blob": "078db66068916a0af6744db3b73078a6b455f2e2"
+    },
+    {
+      "file": "MUSIC23.BIN",
+      "offset": 961446,
+      "size": 2323,
+      "git_blob": "98f7f6495711ac4167b11cf81a8ace40ae4090f4"
+    },
+    {
+      "file": "MUSIC24.BIN",
+      "offset": 963769,
+      "size": 551,
+      "git_blob": "21adb082a74f7ac37be7c4a4159a96fb66e6a93b"
+    },
+    {
+      "file": "MUSIC25.BIN",
+      "offset": 964320,
+      "size": 2439,
+      "git_blob": "5df0f3af879bc0beca3a4ee6c4378dede5d03b51"
+    },
+    {
+      "file": "SDGRD1.BIN",
+      "offset": 966759,
+      "size": 9708,
+      "git_blob": "3a33b66f5f0e8b016859f4dc1bc382e408724b67"
+    },
+    {
+      "file": "SDGRD2.BIN",
+      "offset": 976467,
+      "size": 2400,
+      "git_blob": "28027bb62a9db2ca0afe2fb71e4ee820c4249118"
+    },
+    {
+      "file": "SDGRD3.BIN",
+      "offset": 978867,
+      "size": 1905,
+      "git_blob": "27041b2230ffc5d87ad47dea75467be1c7b44dca"
+    },
+    {
+      "file": "SDEND1.BIN",
+      "offset": 980772,
+      "size": 4518,
+      "git_blob": "3932206dcca65f9614ee8183847f6ffc937095a7"
+    },
+    {
+      "file": "SDSPAC.BIN",
+      "offset": 985290,
+      "size": 12300,
+      "git_blob": "76821e3bde9bf94a70ce06f05058bc1f86445190"
+    },
+    {
+      "file": "SDCNT.BIN",
+      "offset": 997590,
+      "size": 3598,
+      "git_blob": "cc75501201d772ad4f8876d2d31baf432a4daa60"
+    },
+    {
+      "file": "SDOVR.BIN",
+      "offset": 1001188,
+      "size": 4445,
+      "git_blob": "5e89c253e932136148e46897163cfe036f21e46a"
+    },
+    {
+      "file": "SDDIS.BIN",
+      "offset": 1005633,
+      "size": 10769,
+      "git_blob": "7244f46c0ddf50e4c1f14d513ceb83624140d551"
+    },
+    {
+      "file": "SDTLK2.BIN",
+      "offset": 1016402,
+      "size": 20249,
+      "git_blob": "d4dd943cc636ee90d6c2e71585567cf5659e9d02"
+    },
+    {
+      "file": "SDINF.BIN",
+      "offset": 1036651,
+      "size": 2004,
+      "git_blob": "953f7f25b4a5625837f575ae5afb66b28b1d2361"
+    },
+    {
+      "file": "SDST1.BIN",
+      "offset": 1038655,
+      "size": 3152,
+      "git_blob": "908e044ba68dd621cb18ca21cb07313f89c4f8de"
+    },
+    {
+      "file": "SDST2.BIN",
+      "offset": 1041807,
+      "size": 32,
+      "git_blob": "e927fb5a22305fc9ae6196a6d90735a1854ea941"
+    },
+    {
+      "file": "SDST3.BIN",
+      "offset": 1041839,
+      "size": 3031,
+      "git_blob": "d932f4c90875c104824c70de3e966e85f073c6ff"
+    },
+    {
+      "file": "SDST4.BIN",
+      "offset": 1044870,
+      "size": 32,
+      "git_blob": "09e719dc735da6dae074936b906200459b905e43"
+    },
+    {
+      "file": "SDST5.BIN",
+      "offset": 1044902,
+      "size": 32,
+      "git_blob": "ad1df72fe6689eeb345e3b732f9e077b2dfd76a7"
+    },
+    {
+      "file": "SDST6.BIN",
+      "offset": 1044934,
+      "size": 3031,
+      "git_blob": "3e0ece8c41219bf9b29a51d2a9610ad484c5a75c"
+    },
+    {
+      "file": "SDST7.BIN",
+      "offset": 1047965,
+      "size": 52,
+      "git_blob": "c7ae7d3ab6ee421fe4d8d46efdab5da42b63b3d7"
+    },
+    {
+      "file": "GRDWTR.BIN",
+      "offset": 1048017,
+      "size": 68,
+      "git_blob": "547894a0ca93494cd9769aa16f5419882057897f"
+    },
+    {
+      "file": "VLCWTR.BIN",
+      "offset": 1048085,
+      "size": 50,
+      "git_blob": "37f2fd4f27e2b7edaa56443e84e7b56103d464d0"
+    },
+    {
+      "file": "SEAWTR.BIN",
+      "offset": 1048135,
+      "size": 68,
+      "git_blob": "0773ab5cc7ec15ef08122c4e73916a0a44992a36"
+    },
+    {
+      "file": "MAPSE.BIN",
+      "offset": 1048203,
+      "size": 56,
+      "git_blob": "908b1a2de1f8933f5d69e62a60610359eb419fdc"
+    }
+  ]
+}

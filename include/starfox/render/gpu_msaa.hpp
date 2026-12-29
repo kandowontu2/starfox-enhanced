@@ -34,6 +34,7 @@ struct GpuMsaaLayer {
     void* kinds{}; // Optional packed-face classifications; special faces fall back together.
     unsigned face_count{};
     bool resolve_only{};
+    unsigned colour_math_scale{}; // Optional logical descriptor grid after the palette.
 };
 // Polygon coverage/resolve core with flat and affine indexed materials.
 // Special primitives must keep their own evaluators, not become flat triangles.
@@ -58,7 +59,7 @@ public:
     // invocation exclusively owns its pixel's samples and skips untouched pixels.
     [[nodiscard]] GpuMsaaSamples sample_output() const;
     // Recolor retained scene coverage without rerunning transforms/rasterization.
-    void* resolve_scene(void* command,void* palette);
+    void* resolve_scene(void* command,void* palette,unsigned colour_math_scale=0);
     void release_device() noexcept;
     const std::string& status() const;
 private:

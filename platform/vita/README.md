@@ -10,13 +10,24 @@ supported clean retail ROM to create `Starfox-Assets.BIN`, then copy it to:
 ux0:data/StarFoxEnhanced/Starfox-Assets.BIN
 ```
 
+Star Fox 2 uses a separate optional companion. Build it on the PC from your
+own supported Star Fox 2 cartridge dump:
+
+```text
+starfox_asset_builder --starfox2 "Star Fox 2.sfc" Starfox2-Assets.BIN
+```
+
+Copy it to `ux0:data/StarFoxEnhanced/Starfox2-Assets.BIN`, then launch the game
+and select Star Fox 2 from EXPERIENCE. The Vita has no runtime file picker;
+prepare the companion on the PC. Keep `Starfox-Assets.BIN` for Original and EX.
+
 The optional music companion is discovered case-insensitively at:
 
 ```
 ux0:data/StarFoxEnhanced/Starfox-MSU1.PAK
 ```
 
-The same directory is used for persistent settings and Star Fox EX SRAM.
+The same directory is used for persistent settings and game SRAM.
 This target uses the Vita's native buttons and sticks; mobile on-screen
 controls are not displayed.
 

@@ -172,6 +172,12 @@ bool ordered_queue_check(starfox::render::GpuRaster& raster,unsigned width=64,un
             // Exercise policy changes on the SAME owners, not freshly created
             // ones. No image readback until the whole sequence is submitted.
             const bool queued=ordered && (!transitions || i%24<16);
+            // Compare a prewarmed owner against normal first use. Repeating
+            // during persistence must leave queued work and history intact.
+            if(ordered && (i==0 || i==count/2)) {
+                composite.prewarm_pipeline(source.device);
+                effects.prewarm_pipeline(source.device);
+            }
             composite.set_ordered_queue_reuse(queued);effects.set_ordered_queue_reuse(queued);
             auto input=source;
             if(moving_source) {
@@ -1487,8 +1493,8 @@ int main(int argc,char** argv) {
         if(!lean.apply(device,frame,pixels,plain) || lean.texture_payload_bytes()!=expanded) return 50;
         std::cout<<"Optional texture allocation: plain 400x224 at 4x uses "<<minimal
             <<" payload bytes instead of "<<expanded<<"; optional targets reused until resize\n";
-        Framebuffer small(32,24);small.enable_layer_tags(true);pixels.assign(small.pixels().size()*4,90);
-        if(!lean.apply(device,small,pixels,plain) || lean.texture_payload_bytes()!=32*24*8+32) return 51;
+        Framebuffer reduced(32,24);reduced.enable_layer_tags(true);pixels.assign(reduced.pixels().size()*4,90);
+        if(!lean.apply(device,reduced,pixels,plain) || lean.texture_payload_bytes()!=32*24*8+32) return 51;
         lean.release_device();if(lean.texture_payload_bytes()!=0) return 52;
     }
     for(unsigned width:{256U,400U,800U}) for(unsigned scale:{1U,2U,4U}) {

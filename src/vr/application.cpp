@@ -139,7 +139,10 @@ struct LiveGame {
         driver=std::make_unique<starfox::vr::GameFrameDriver>(game,[this](auto apu,auto msu) {
             msu_audio.set_enabled(game.msu1_music());msu_audio.set_paused(game.paused());
             starfox::audio::render_mixed_tick(audio,msu_audio,apu,msu,game.music_volume(),game.sfx_volume(),mixed,&stem_executor);
-            if(!discard_audio && !output.push(mixed)) throw std::runtime_error(output.status());
+            if(!discard_audio) {
+                output.set_options(game.audio_output_options());
+                if(!output.push(mixed)) throw std::runtime_error(output.status());
+            }
             cartridge_save.synchronize(game.ex_save_ram());
             return audio.output_ports();
         },history.get());
@@ -683,6 +686,7 @@ int starfox::vr::run_application(int argc,char** argv,const ApplicationHost& hos
         startup.default_laser=live->game.default_laser();
         startup.msu_available=live->game.msu1_available();startup.msu_music=live->game.msu1_music();
         startup.music_volume=live->game.music_volume();startup.sfx_volume=live->game.sfx_volume();
+        startup.audio_output=live->game.audio_output_options();
         startup.unlocked_pace=live->game.timing_mode()==starfox::simulation::TimingMode::unlocked_20_fps;
         startup.crosshair_colour=unsigned(live->game.crosshair_colour());
         startup.swap_face_buttons=live->game.swap_face_buttons();
@@ -795,6 +799,7 @@ int starfox::vr::run_application(int argc,char** argv,const ApplicationHost& hos
                         startup.default_laser=live->game.default_laser();
                         startup.msu_available=live->game.msu1_available();startup.msu_music=live->game.msu1_music();
                         startup.music_volume=live->game.music_volume();startup.sfx_volume=live->game.sfx_volume();
+                        startup.audio_output=live->game.audio_output_options();
                         startup.unlocked_pace=live->game.timing_mode()==starfox::simulation::TimingMode::unlocked_20_fps;
                         startup.crosshair_colour=unsigned(live->game.crosshair_colour());
                         startup.swap_face_buttons=live->game.swap_face_buttons();
@@ -862,6 +867,7 @@ int starfox::vr::run_application(int argc,char** argv,const ApplicationHost& hos
                         live->game.set_timing_mode(startup.unlocked_pace?starfox::simulation::TimingMode::unlocked_20_fps
                             :starfox::simulation::TimingMode::original_speed);
                         live->game.set_sfx_volume(uint8_t(startup.sfx_volume));
+                        live->game.set_audio_output_options(startup.audio_output);
                         live->game.set_crosshair_colour(static_cast<starfox::simulation::CrosshairColour>(startup.crosshair_colour));
                         live->game.set_swap_face_buttons(startup.swap_face_buttons);
                         live->game.set_infinite_bombs(startup.infinite_bombs);
@@ -935,14 +941,18 @@ int starfox::vr::run_application(int argc,char** argv,const ApplicationHost& hos
                             add_unicode(startup.translate(startup.title()),35,1);
                             const auto first=startup.first_visible_row();
                             for(unsigned i=first;i<labels.size() && i<first+6;++i) {
-                                add_unicode((i==startup.selection?U"> ":U"  ")+labels[i],67+int(i-first)*18,i==startup.selection?2:1);
+                                const auto row=startup.row_at_display(i);
+                                add_unicode((row==startup.selection?U"> ":U"  ")+labels[row],67+int(i-first)*18,row==startup.selection?2:1);
                             }
                             const auto help=startup.localized_help();add_unicode(help[0],183,1);add_unicode(help[1],201,1);
                         } else {
                             add(startup.title(),35,1);
                             const auto labels=startup.labels();
                             const auto first=startup.first_visible_row();
-                            for(unsigned i=first;i<labels.size() && i<first+6;++i) add((i==startup.selection?"> ":"  ")+labels[i],67+int(i-first)*18,i==startup.selection?2:1);
+                            for(unsigned i=first;i<labels.size() && i<first+6;++i) {
+                                const auto row=startup.row_at_display(i);
+                                add((row==startup.selection?"> ":"  ")+labels[row],67+int(i-first)*18,row==startup.selection?2:1);
+                            }
                             add("STICK: MOVE   FIRE: SELECT",185,1);
                         }
                         if(!startup_panel.initialize(device.binding().device,get_device,properties,targets.render_pass(),rows,{},false))

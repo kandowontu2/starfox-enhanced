@@ -13,13 +13,19 @@ struct DrawPacket {
     ShapeBatch geometry;
     render::SourceShading shading;
     bool preserve_native_colour{};
+    bool unlit{}; // Visible native ink; excludes enhanced surface/ray reception.
 };
+// Bits 2-3 select source fog/ray receivers; eye, filtering and renderer bits
+// stay untouched. Unlit packets still draw their original source geometry.
+inline constexpr std::uint32_t source_receiver_effects(std::uint32_t word,bool unlit) noexcept {
+    return unlit?word&~12U:word;
+}
 // Exact comparison of GPU-consumed data (not a collision-prone hash). Model
 // matrices and source bookkeeping do not require replacement GPU buffers.
 inline bool same_draw_geometry(std::span<const DrawPacket> a,std::span<const DrawPacket> b) {
     if(a.size()!=b.size()) return false;
     for(std::size_t i=0;i<a.size();++i) {
-        if(a[i].preserve_native_colour!=b[i].preserve_native_colour) return false;
+        if(a[i].preserve_native_colour!=b[i].preserve_native_colour || a[i].unlit!=b[i].unlit) return false;
         const auto& x=a[i].geometry;const auto& y=b[i].geometry;
         if((x.shared_vertices && !x.vertices.empty()) || (y.shared_vertices && !y.vertices.empty())) return false;
         if((x.shared_line_vertices && !x.line_vertices.empty()) || (y.shared_line_vertices && !y.line_vertices.empty())) return false;

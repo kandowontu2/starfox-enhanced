@@ -152,7 +152,7 @@ DrawPacket cockpit_ship_packet(const DrawPacket& source,std::optional<std::array
     // beside and behind the pilot. The native repair/upgrade wireframe shares
     // the player's source pose, so it uses the same rig with its blink state.
     // Hull inside the cabin cut-outs is removed; the cabin replaces it there.
-    DrawPacket out;out.preserve_native_colour=source.preserve_native_colour;out.shading=source.shading;
+    DrawPacket out;out.preserve_native_colour=source.preserve_native_colour;out.unlit=source.unlit;out.shading=source.shading;
     out.geometry.texels=source.geometry.texels;out.geometry.shared_texels=source.geometry.shared_texels;
     out.model={cockpit_ship_scale,0,0,0,0,cockpit_ship_scale,0,0,0,0,cockpit_ship_scale,0,
         -cockpit_seat_m[0],-cockpit_seat_m[1],-cockpit_seat_m[2],1};

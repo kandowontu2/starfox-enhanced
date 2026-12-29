@@ -10,8 +10,8 @@
 #
 # The steps are PS5_Vulkan tools/build-radv-title.sh's. Game data is not
 # packaged: the player copies Starfox-Assets.BIN (and the optional
-# Starfox-MSU1.PAK) into the installed title folder, as the other ports keep
-# them separate (platform/ps5/README.md).
+# Starfox2-Assets.BIN and Starfox-MSU1.PAK) into the installed title folder.
+# The other ports keep them separate too (platform/ps5/README.md).
 set -euo pipefail
 
 [[ $# -eq 4 ]] || { echo "usage: ${0##*/} <PS5_Vulkan root> <title elf> <param.json> <out dir>" >&2; exit 2; }

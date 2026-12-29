@@ -11,6 +11,7 @@
 #include <cstddef>
 #include <array>
 #include <algorithm>
+#include <cmath>
 #include <vector>
 #include <optional>
 
@@ -96,6 +97,13 @@ struct RenderPose {
     bool terrain_geometry{};
 };
 
+// Proven world MSSPRITE draws accept every positive camera depth. Ordinary
+// model/HUD sprites retain the legacy near limit. Keep the real z in temporal
+// depth/motion inputs; projection-equivalent rescaling would falsify them.
+[[nodiscard]] inline bool valid_simple_sprite_depth(const RenderPose& pose) noexcept {
+    return std::isfinite(pose.z) && (pose.world_geometry?pose.z>0.:pose.z>=128.);
+}
+
 void apply_source_depth_tables(
     const assets::RomImage& rom,
     std::uint32_t depth_table_address,
@@ -114,6 +122,8 @@ struct RenderSettings {
     bool backface_culling{false};
     std::uint8_t background_colour{};
     std::uint8_t colour_index_base{};
+    // SF2 clips textured faces at the camera. SF1 discards them.
+    bool clip_textured_faces{};
     // Supersampling factor for polygon projection and scan conversion. The
     // fractional geometry shared by rasterization, visibility and BSP order
     // stays scale-independent and stable across source-frame boundaries.
@@ -139,6 +149,13 @@ struct SurfaceSample {
 
 class SurfaceBuffer {
 public:
+    struct WrittenBounds {
+        std::uint32_t minimum_x{UINT32_MAX},minimum_y{UINT32_MAX},maximum_x{},maximum_y{};
+        void include(std::uint32_t x,std::uint32_t y) noexcept {
+            minimum_x=std::min(minimum_x,x);minimum_y=std::min(minimum_y,y);
+            maximum_x=std::max(maximum_x,x+1U);maximum_y=std::max(maximum_y,y+1U);
+        }
+    };
     SurfaceBuffer(std::uint32_t width, std::uint32_t height)
         : width_(width), height_(height), samples_(
               static_cast<std::size_t>(width) * height) {}
@@ -146,6 +163,22 @@ public:
     [[nodiscard]] std::uint32_t width() const noexcept { return width_; }
     [[nodiscard]] std::uint32_t height() const noexcept { return height_; }
     [[nodiscard]] std::span<const SurfaceSample> samples() const noexcept { return samples_; }
+    // Bulk writers may change disjoint rows concurrently while the buffer is
+    // neither resized nor cleared. Initialize palette_index/valid explicitly;
+    // accumulate bounds privately and merge them on the caller after joining.
+    // Do not call set() or merge_written_bounds() concurrently with a bulk job.
+    [[nodiscard]] std::span<SurfaceSample> writable_samples() noexcept { return samples_; }
+    void merge_written_bounds(const WrittenBounds& bounds) noexcept {
+        const auto left=std::min(bounds.minimum_x,width_),top=std::min(bounds.minimum_y,height_);
+        const auto right=std::min(bounds.maximum_x,width_),bottom=std::min(bounds.maximum_y,height_);
+        if(left>=right || top>=bottom)return;
+        minimum_x_=std::min(minimum_x_,left);minimum_y_=std::min(minimum_y_,top);
+        maximum_x_=std::max(maximum_x_,right);maximum_y_=std::max(maximum_y_,bottom);
+    }
+    // Later native artwork can replace a model receiver without owning depth.
+    void invalidate(std::uint32_t x,std::uint32_t y) noexcept {
+        if(x<width_ && y<height_)samples_[std::size_t(y)*width_+x].valid=false;
+    }
     [[nodiscard]] std::size_t allocated_bytes() const noexcept {
         return samples_.capacity() * sizeof(SurfaceSample);
     }
@@ -266,6 +299,9 @@ struct PreparedShapePrimitives {
 class SoftwareRenderer {
 public:
     explicit SoftwareRenderer(RenderSettings settings = {});
+    using ClipPlane=std::array<std::int16_t,4>;
+    void draw_clipped(const assets::Shape&,const RenderPose&,Framebuffer&,SurfaceBuffer*,ClipPlane) const;
+    void collect_clipped_casters(const assets::Shape&,const RenderPose&,shadows::Scene&,ClipPlane) const;
     void collect_shadow_casters(const assets::Shape&,const RenderPose&,shadows::Scene&) const;
     // Shared source transform/material/BSP/explosion preparation, without
     // scan conversion or a source-viewport crop. In particular, geometry just
@@ -296,7 +332,7 @@ public:
 private:
     void draw_impl(const assets::Shape&,const RenderPose&,Framebuffer&,bool,
         SurfaceBuffer*,shadows::Scene*,RenderDiagnostics*,bool shadow_only,
-        PreparedShapePrimitives* primitives=nullptr) const;
+        PreparedShapePrimitives* primitives=nullptr,ClipPlane plane={}) const;
     RenderSettings settings_;
 };
 

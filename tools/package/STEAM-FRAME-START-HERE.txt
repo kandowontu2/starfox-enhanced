@@ -5,9 +5,13 @@ Vulkan driver and an active OpenXR runtime. The package does not include a
 cartridge, generated Starfox-Assets.BIN, soundtrack pack, save data, or Vulkan
 driver files.
 
-Prepare Starfox-Assets.BIN from your own supported, unmodified retail ROM with
-the matching starfox_asset_builder from a desktop build. Copy the generated
-BIN to:
+The OpenXR player currently supports Original and EX only. Star Fox 2 is
+not available in starfox_steamframe; Starfox2-Assets.BIN cannot be passed as
+--bundle or renamed to Starfox-Assets.BIN.
+
+Prepare Starfox-Assets.BIN from your own supported, unmodified Star Fox or
+Starwing retail ROM with the matching starfox_asset_builder from a desktop
+build. Copy the generated BIN to:
 
   $XDG_DATA_HOME/StarFoxEnhanced/Starfox-Assets.BIN
 

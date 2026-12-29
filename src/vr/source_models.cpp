@@ -2,6 +2,7 @@
 #include "starfox/render/projectile_models.hpp"
 #include "starfox/render/explosion_models.hpp"
 #include "starfox/render/asteroid_models.hpp"
+#include "starfox/render/emissive_shapes.hpp"
 #include "starfox/compat/bit_cast.hpp"
 #include <stdexcept>
 #include <cstdlib>
@@ -135,7 +136,8 @@ bool particle_packet(const GameSceneSnapshot& scene,simulation::ObjectHandle own
 }
 }
 SourceModels::SourceModels(const assets::RomImage& rom,const assets::SymbolMap& symbols,bool cache_geometry,bool compute_solids,bool compute_shadows)
-    :cache_geometry_(cache_geometry),compute_solids_(compute_solids),compute_shadows_(compute_shadows),rom_(&rom),decoder_(rom,symbols),
+    :cache_geometry_(cache_geometry),compute_solids_(compute_solids),compute_shadows_(compute_shadows),rom_(&rom),
+    unlit_shapes_(render::unlit_model_shapes(symbols)),decoder_(rom,symbols),
     hipoly_(assets::build_hipoly_arwings(rom,symbols)) {
     if(hipoly_.rom) hipoly_decoder_.emplace(*hipoly_.rom,symbols);
     const auto symbol=[&](const char* name) {const auto& values=symbols.find(name);return values.empty()?uint32_t{}:values.front();};
@@ -723,6 +725,7 @@ SourceModelPackets SourceModels::assemble_poses(const GameSceneSnapshot& scene,s
                     }
                     prepared.graphics_palette=*graphics_palette;
                     result.compute_models.push_back({pass_key,result.packets.size(),units,std::move(prepared),std::move(warp),std::move(axis)});
+                    packet.unlit=unlit_shapes_.contains(object.shape);
                     packet.preserve_native_colour=crosshair || shadow;
                     result.handles.push_back(pass_key);result.packets.push_back(std::move(packet));
                     continue;
@@ -799,6 +802,7 @@ SourceModelPackets SourceModels::assemble_poses(const GameSceneSnapshot& scene,s
                     cached_vertices_+=vertex_count;cached_texels_+=packet.geometry.texels.size();
                 }
             }
+            packet.unlit=unlit_shapes_.contains(object.shape);
             packet.preserve_native_colour=crosshair || shadow;
             result.handles.push_back(pass_key);result.packets.push_back(std::move(packet));
         } catch(const std::exception& error) {defer(error.what());}

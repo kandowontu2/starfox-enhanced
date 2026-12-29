@@ -63,7 +63,7 @@ def check(path, backdrops, native_markers=()):
             if lower.startswith('lib/') and (not lower.startswith('lib/arm64-v8a/') or
                     lower.endswith(('/libandroid.so', '/liblog.so', '/libstarfox_quest.so'))):
                 raise ValueError(f'Wrong ABI, VR entry or Android system link stub: {name}')
-            if lower.endswith(('.sfc', '.smc', 'starfox-assets.bin', '.p12', '.jks', '.keystore')):
+            if lower.endswith(('.sfc', '.smc', 'starfox-assets.bin', 'starfox2-assets.bin', '.p12', '.jks', '.keystore')):
                 raise ValueError(f'Private game/signing data in APK: {name}')
             if lower.startswith(("assets/docs/", "docs/")):
                 raise ValueError(f"Unexpected development documentation: {name}")

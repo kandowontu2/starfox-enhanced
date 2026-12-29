@@ -1,5 +1,6 @@
 #include "starfox/render/sdl_gpu_effects.hpp"
 #include "starfox/render/global_enhancement_options.hpp"
+#include "starfox/render/visible_model_surfaces.hpp"
 #include "starfox/compat/bit_cast.hpp"
 #include "starfox/render/gpu_scalefx.hpp"
 #include "starfox/render/gpu_smaa.hpp"
@@ -86,6 +87,7 @@ struct SdlGpuEffects::Impl {
     GpuSmaa smaa;
     GpuMotionBlur motion_blur;
     std::vector<Uint8> overlay_payload;
+    std::vector<SurfaceSample> visible_surfaces;
     SDL_GPUBuffer* backdrop_buffer{};
     Uint32 backdrop_capacity{};
     BackdropUploadCache backdrop_pixels;
@@ -229,6 +231,7 @@ struct SdlGpuEffects::Impl {
         b=SDL_CreateGPUTransferBuffer(device,&info);require(b);capacity=size;
     }
     void copy(SDL_GPUTexture* src,SDL_GPUTexture* dst) {
+        if(src==dst)return;
         auto* pass=SDL_BeginGPUCopyPass(command);require(pass);
         SDL_GPUTextureLocation a{src,0,0,0,0,0},b{dst,0,0,0,0,0};
         SDL_CopyGPUTextureToTexture(pass,&a,&b,width,height,1,false);SDL_EndGPUCopyPass(pass);
@@ -478,12 +481,13 @@ struct SdlGpuEffects::Impl {
                 backdrop_capacity=backdrop_upload_size;
             }
         }
-        if((s.lighting || model || s.resident_reflection.buffer || s.scene_fx.active() || s.depth_fx.active()) && s.surfaces && !s.surfaces->empty()) {
+        if(!resident && (s.lighting || model || s.resident_reflection.buffer || s.scene_fx.active() || s.depth_fx.active()) && s.surfaces && !s.surfaces->empty()) {
             const auto& surface=*s.surfaces;p.lighting=s.lighting;p.surface_width=surface.width();p.surface_height=surface.height();
             p.surface_x=s.surface_x;p.surface_y=s.surface_y;
             p.min_x=std::max(1,p.surface_x+int(surface.minimum_x()));p.min_y=std::max(1,p.surface_y+int(surface.minimum_y()));
             p.max_x=std::min(int(width)-1,p.surface_x+int(surface.maximum_x()));p.max_y=std::min(int(height)-1,p.surface_y+int(surface.maximum_y()));
-            data[2]={reinterpret_cast<const Uint8*>(surface.samples().data()),surface.samples().size_bytes()};
+            const auto samples=visible_model_surface_samples(frame,surface,s.surface_x,s.surface_y,visible_surfaces);
+            data[2]={reinterpret_cast<const Uint8*>(samples.data()),samples.size_bytes()};
         }
         if(resident) {
             if(resident->device!=device || resident->width!=width || resident->height!=height
@@ -1026,6 +1030,57 @@ struct SdlGpuEffects::Impl { std::string status{"SDL GPU effects unavailable on 
 #endif
 SdlGpuEffects::SdlGpuEffects():impl_(std::make_unique<Impl>()) {}
 SdlGpuEffects::~SdlGpuEffects()=default;
+void SdlGpuEffects::prewarm_pipeline(void* device) noexcept {
+#if defined(STARFOX_SDL_GPU_EFFECTS)
+    if(!device || (impl_ && impl_->device))return;
+    try {
+        auto cold=std::make_unique<Impl>();
+        cold->initialize(static_cast<SDL_GPUDevice*>(device));
+        impl_=std::move(cold);
+    } catch(...) {
+        // Leave normal first use free to retry or select its fallback.
+    }
+#else
+    (void)device;
+#endif
+}
+bool SdlGpuEffects::prewarm_resident(const GpuCompositeOutput& source,const Framebuffer& frame,
+    const GpuEffectSettings& settings) noexcept {
+#if defined(STARFOX_SDL_GPU_EFFECTS)
+    if(!source.device || !source.rgba || (impl_ && impl_->device
+        && (impl_->device!=source.device || impl_->width || impl_->height
+            || impl_->capture_pending || impl_->texture_payload_bytes())))return false;
+#if !defined(STARFOX_ENABLE_XBRZ)
+    if(settings.filter==2)return false;
+#endif
+    try {
+        if(!impl_)impl_=std::make_unique<Impl>();
+        if(!impl_->device)impl_->initialize(static_cast<SDL_GPUDevice*>(source.device));
+        impl_->resize(frame);
+        auto pass=settings;
+        pass.persistence_mode=pass.phosphor=pass.exposure=0;
+        pass.preserve_persistence=pass.preserve_phosphor=pass.preserve_exposure=true;
+        pass.motion_blur.reset();pass.particle_shutter.reset();pass.camera_response.reset();
+        // The completed pass can copy into its first ping-pong image. copy()
+        // skips a self-copy when the final result already occupies that image.
+        pass.presentation_texture=impl_->images[0];
+        pass.presentation_glow_texture=pass.presentation_model_texture=nullptr;
+        pass.bloom_base=pass.bloom_glow=nullptr;
+        // Ordinary bloom presentation also extracts a separate glow layer.
+        if((pass.bloom_model || pass.bloom_world) && !impl_->side)
+            impl_->side=impl_->texture(source.width,source.height);
+        std::vector<std::uint8_t> unused;
+        impl_->apply(frame,unused,pass,&source);
+        impl_->finish();
+        impl_->capture_pending=false;impl_->capture_source=nullptr;
+        return true;
+    } catch(...) {
+        impl_.reset();return false;
+    }
+#else
+    (void)source;(void)frame;(void)settings;return false;
+#endif
+}
 void SdlGpuEffects::release_device() noexcept {impl_.reset();}
 const std::string& SdlGpuEffects::status() const {static const std::string empty{"SDL GPU device released"};return impl_?impl_->status:empty;}
 std::uint64_t SdlGpuEffects::texture_payload_bytes() const noexcept {

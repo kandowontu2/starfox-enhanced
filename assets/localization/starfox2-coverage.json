@@ -1,0 +1,1431 @@
+{
+  "source_commit": "02499a4710ce009f27b180dc7da52c2e09556196",
+  "message_table": {
+    "implemented_records": 216,
+    "languages": [
+      "en",
+      "ja",
+      "de",
+      "fr",
+      "es",
+      "en-GB"
+    ],
+    "includes": [
+      "radio",
+      "briefings",
+      "walker_tutorial",
+      "warp_prompts",
+      "yes_no",
+      "menu_and_difficulty_message_records"
+    ],
+    "translation_review": "DE/FR/ES received a complete agent linguistic review against the English and Japanese source scripts. All 216 records execute native GSU wrapping at source map127px/radio112px widths; added Latin text has a maximum26px height in the39px map box."
+  },
+  "linguistic_review": {
+    "status": "agent_review_completed",
+    "record": "assets/localization/starfox2-review.json",
+    "independent_fluent_speaker_acceptance": "pending"
+  },
+  "active_literal_records": [
+    {
+      "file": "ASM/DISPLAY.ASM",
+      "symbol": "STRING_LOCKED",
+      "address": "07ac8a",
+      "text": [
+        "#LOCKED"
+      ],
+      "status": "native_de_fr_es_added_ja_source_preserved"
+    },
+    {
+      "file": "ASM/DISPLAY.ASM",
+      "symbol": "STRING_TARGET",
+      "address": "07ac92",
+      "text": [
+        "#TARGET"
+      ],
+      "status": "native_de_fr_es_added_ja_source_preserved"
+    },
+    {
+      "file": "ASM/DISPLAY.ASM",
+      "symbol": "STRING_TURN",
+      "address": "07ac9a",
+      "text": [
+        "#TURN"
+      ],
+      "status": "native_de_fr_es_added_ja_source_preserved"
+    },
+    {
+      "file": "ASM/DISPLAY.ASM",
+      "symbol": "STRING_FORWARD",
+      "address": "07aca0",
+      "text": [
+        "#FORWARD"
+      ],
+      "status": "native_de_fr_es_added_ja_source_preserved"
+    },
+    {
+      "file": "ASM/DISPLAY.ASM",
+      "symbol": "STRING_LOCKED2",
+      "address": "07aca9",
+      "text": [
+        "#(LOCKED)"
+      ],
+      "status": "native_de_fr_es_added_ja_source_preserved"
+    },
+    {
+      "file": "ASM/DISPLAY.ASM",
+      "symbol": "STRING_TARGET2",
+      "address": "07acb3",
+      "text": [
+        "#(TARGET)"
+      ],
+      "status": "native_de_fr_es_added_ja_source_preserved"
+    },
+    {
+      "file": "ASM/DISPLAY.ASM",
+      "symbol": "STRING_TURN2",
+      "address": "07acbd",
+      "text": [
+        "#(TURN)"
+      ],
+      "status": "native_de_fr_es_added_ja_source_preserved"
+    },
+    {
+      "file": "ASM/DISPLAY.ASM",
+      "symbol": "STRING_FORWARD2",
+      "address": "07acc5",
+      "text": [
+        "#(FOWARD)"
+      ],
+      "status": "native_de_fr_es_added_ja_source_preserved"
+    },
+    {
+      "file": "ASM/MAIN.ASM",
+      "symbol": "BATABATA_NAME",
+      "address": "0387db",
+      "text": [
+        " MOTH GLIDER "
+      ],
+      "status": "proper_name_preserved"
+    },
+    {
+      "file": "ASM/MAIN.ASM",
+      "symbol": "DANDOU_NAME",
+      "address": "0387e9",
+      "text": [
+        " PLANET MISSILE "
+      ],
+      "status": "proper_name_preserved"
+    },
+    {
+      "file": "ASM/MAIN.ASM",
+      "symbol": "SOS_0_NAME",
+      "address": "0387fa",
+      "text": [
+        " NIGHT FANG "
+      ],
+      "status": "proper_name_preserved"
+    },
+    {
+      "file": "ASM/MAIN.ASM",
+      "symbol": "TAIGUN_NAME",
+      "address": "038807",
+      "text": [
+        " HAL BIRD "
+      ],
+      "status": "proper_name_preserved"
+    },
+    {
+      "file": "ASM/MAIN.ASM",
+      "symbol": "SOS_1_NAME",
+      "address": "038812",
+      "text": [
+        " SKULL TOAD "
+      ],
+      "status": "proper_name_preserved"
+    },
+    {
+      "file": "ASM/MAIN.ASM",
+      "symbol": "JYOUGE_NAME",
+      "address": "03881f",
+      "text": [
+        " GOLD STAR "
+      ],
+      "status": "proper_name_preserved"
+    },
+    {
+      "file": "ASM/MAIN.ASM",
+      "symbol": "DEMO_SENKAN_NAME",
+      "address": "03882b",
+      "text": [
+        " CANNON BETRAYER "
+      ],
+      "status": "proper_name_preserved"
+    },
+    {
+      "file": "ASM/MAIN.ASM",
+      "symbol": "DRAGON_NAME",
+      "address": "03883d",
+      "text": [
+        " MIRAGE DRAGON "
+      ],
+      "status": "proper_name_preserved"
+    },
+    {
+      "file": "ASM/MAIN.ASM",
+      "symbol": "WOLF_NAME",
+      "address": "03884d",
+      "text": [
+        " THE WOLF TEAM "
+      ],
+      "status": "proper_name_preserved"
+    },
+    {
+      "file": "ASM/MAIN.ASM",
+      "symbol": "ANDORF_NAME",
+      "address": "03885d",
+      "text": [
+        " ANDORF"
+      ],
+      "status": "proper_name_preserved"
+    },
+    {
+      "file": "ASM/MAIN.ASM",
+      "symbol": "ANDROSS_NAME",
+      "address": "038865",
+      "text": [
+        " ANDROSS"
+      ],
+      "status": "proper_name_preserved"
+    },
+    {
+      "file": "ASM/MAIN.ASM",
+      "symbol": "ENKIN_NAME",
+      "address": "03886e",
+      "text": [
+        " SKY KICKER "
+      ],
+      "status": "proper_name_preserved"
+    },
+    {
+      "file": "ASM/MAIN.ASM",
+      "symbol": "BARAMISS_NAME",
+      "address": "03887b",
+      "text": [
+        " SPREAD MISSILE "
+      ],
+      "status": "proper_name_preserved"
+    },
+    {
+      "file": "ASM/MAIN.ASM",
+      "symbol": "VIRUS_NAME",
+      "address": "03888c",
+      "text": [
+        " BRAIN SPOILER "
+      ],
+      "status": "proper_name_preserved"
+    },
+    {
+      "file": "ASM/MAIN.ASM",
+      "symbol": "SPEED_NAME",
+      "address": "03889c",
+      "text": [
+        " SPIRAL KITE "
+      ],
+      "status": "proper_name_preserved"
+    },
+    {
+      "file": "ASM/MAIN.ASM",
+      "symbol": "BAKU_NAME",
+      "address": "0388aa",
+      "text": [
+        " CANNON BOMBER "
+      ],
+      "status": "proper_name_preserved"
+    },
+    {
+      "file": "ASM/MAIN.ASM",
+      "symbol": "NINJA_NAME",
+      "address": "0388ba",
+      "text": [
+        " TEKTRON "
+      ],
+      "status": "proper_name_preserved"
+    },
+    {
+      "file": "ASM/MAIN.ASM",
+      "symbol": "STEPUP_0_NAME",
+      "address": "0388c4",
+      "text": [
+        " HUNTER FANTRON "
+      ],
+      "status": "proper_name_preserved"
+    },
+    {
+      "file": "ASM/MAIN.ASM",
+      "symbol": "GATTAI_NAME",
+      "address": "0388d5",
+      "text": [
+        " TURTLE MISSILE "
+      ],
+      "status": "proper_name_preserved"
+    },
+    {
+      "file": "ASM/MAIN.ASM",
+      "symbol": "TOGE_NAME",
+      "address": "0388e6",
+      "text": [
+        " STATION MISSILE "
+      ],
+      "status": "proper_name_preserved"
+    },
+    {
+      "file": "ASM/MAIN.ASM",
+      "symbol": "KURU0_NAME",
+      "address": "0388f8",
+      "text": [
+        " THE SPINNERS "
+      ],
+      "status": "proper_name_preserved"
+    },
+    {
+      "file": "ASM/MAIN.ASM",
+      "symbol": "SOS_2_NAME",
+      "address": "038907",
+      "text": [
+        " METAL BOOMERANG "
+      ],
+      "status": "proper_name_preserved"
+    },
+    {
+      "file": "ASM/MAIN.ASM",
+      "symbol": "CRUSHER_NAME",
+      "address": "038919",
+      "text": [
+        " SPACE BLADE "
+      ],
+      "status": "proper_name_preserved"
+    },
+    {
+      "file": "ASM/MAIN.ASM",
+      "symbol": "SUISEI_NAME",
+      "address": "038927",
+      "text": [
+        " ASTROPOLIS "
+      ],
+      "status": "proper_name_preserved"
+    },
+    {
+      "file": "ASM/MAIN.ASM",
+      "symbol": "JYOUGE_1_NAME",
+      "address": "038934",
+      "text": [
+        " PRISON BOW "
+      ],
+      "status": "proper_name_preserved"
+    },
+    {
+      "file": "ASM/MAIN.ASM",
+      "symbol": "NAME_ALGY",
+      "address": "038941",
+      "text": [
+        "ALGY"
+      ],
+      "status": "proper_name_preserved"
+    },
+    {
+      "file": "ASM/MAIN.ASM",
+      "symbol": "NAME_PIGMA",
+      "address": "038946",
+      "text": [
+        "PIGMA"
+      ],
+      "status": "proper_name_preserved"
+    },
+    {
+      "file": "ASM/MAIN.ASM",
+      "symbol": "NAME_LEON",
+      "address": "03894c",
+      "text": [
+        "LEON"
+      ],
+      "status": "proper_name_preserved"
+    },
+    {
+      "file": "ASM/MAIN.ASM",
+      "symbol": "NAME_WOLF",
+      "address": "038951",
+      "text": [
+        "WOLF"
+      ],
+      "status": "proper_name_preserved"
+    },
+    {
+      "file": "ASM/MAIN.ASM",
+      "symbol": "NAME_KANI",
+      "address": "038956",
+      "text": [
+        "QUEEN DRAGOON"
+      ],
+      "status": "proper_name_preserved"
+    },
+    {
+      "file": "ASM/MAIN.ASM",
+      "symbol": "NAME_KAMA",
+      "address": "038964",
+      "text": [
+        "KAMANTIS"
+      ],
+      "status": "proper_name_preserved"
+    },
+    {
+      "file": "ASM/MAIN.ASM",
+      "symbol": "NAME_FANTRON",
+      "address": "03896d",
+      "text": [
+        "H.FANTRON"
+      ],
+      "status": "proper_name_preserved"
+    },
+    {
+      "file": "ASM/MAIN.ASM",
+      "symbol": "NAME_TECTRON",
+      "address": "038977",
+      "text": [
+        "TEKTRON"
+      ],
+      "status": "proper_name_preserved"
+    },
+    {
+      "file": "ASM/MAIN.ASM",
+      "symbol": "NAME_MIRAGE",
+      "address": "03897f",
+      "text": [
+        "MIRAGE DRAGON"
+      ],
+      "status": "proper_name_preserved"
+    },
+    {
+      "file": "ASM/MAIN.ASM",
+      "symbol": "NAME_KNIGHT",
+      "address": "03898d",
+      "text": [
+        "KNIGHT NACK"
+      ],
+      "status": "proper_name_preserved"
+    },
+    {
+      "file": "ASM/MAIN.ASM",
+      "symbol": "NAME_KICK",
+      "address": "038999",
+      "text": [
+        "KICK GUNNER"
+      ],
+      "status": "proper_name_preserved"
+    },
+    {
+      "file": "ASM/MAIN.ASM",
+      "symbol": "NAME_YOYO",
+      "address": "0389a5",
+      "text": [
+        "HEAVY CHARIOT"
+      ],
+      "status": "proper_name_preserved"
+    },
+    {
+      "file": "ASM/MAIN.ASM",
+      "symbol": "NAME_TAKO",
+      "address": "0389b3",
+      "text": [
+        "QUEEN DIORAY"
+      ],
+      "status": "proper_name_preserved"
+    },
+    {
+      "file": "ASM/MAIN.ASM",
+      "symbol": "NAME_RUNNER",
+      "address": "0389c0",
+      "text": [
+        "TAL KONG"
+      ],
+      "status": "proper_name_preserved"
+    },
+    {
+      "file": "ASM/MAIN.ASM",
+      "symbol": "NAME_CRUSHER",
+      "address": "0389c9",
+      "text": [
+        "SPACE BLADE"
+      ],
+      "status": "proper_name_preserved"
+    },
+    {
+      "file": "ASM/MAIN.ASM",
+      "symbol": "NAME_DODORA",
+      "address": "0389d5",
+      "text": [
+        "KING DODORA"
+      ],
+      "status": "proper_name_preserved"
+    },
+    {
+      "file": "ASM/SGDATA.ASM",
+      "symbol": "NINTENDOMSG",
+      "address": "008570",
+      "text": [
+        "NINTENDO",
+        "PRESENTS"
+      ],
+      "status": "native_de_fr_es_added_ja_source_preserved"
+    },
+    {
+      "file": "ASM/SGDATA.ASM",
+      "symbol": "GAMEOVERMSG",
+      "address": "008582",
+      "text": [
+        "  GAME",
+        "  OVER"
+      ],
+      "status": "native_de_fr_es_added_ja_source_preserved"
+    },
+    {
+      "file": "ASM/SGDATA.ASM",
+      "symbol": "YOUWINMSG",
+      "address": "008590",
+      "text": [
+        "YOU WIN",
+        "       "
+      ],
+      "status": "native_de_fr_es_added_ja_source_preserved"
+    },
+    {
+      "file": "ASM/SGDATA.ASM",
+      "symbol": "YOULOSTMSG",
+      "address": "0085a0",
+      "text": [
+        "YOU LOST",
+        "       "
+      ],
+      "status": "native_de_fr_es_added_ja_source_preserved"
+    },
+    {
+      "file": "ASM/SGDATA.ASM",
+      "symbol": "TOBECONTINUEDMSG",
+      "address": "0085b1",
+      "text": [
+        "  TO BE",
+        "CONTINUED"
+      ],
+      "status": "native_de_fr_es_added_ja_source_preserved"
+    },
+    {
+      "file": "ASM/SGDATA.ASM",
+      "symbol": "CORNERIAFELLMSG",
+      "address": "0085c3",
+      "text": [
+        "CORNERIA",
+        "  FELL"
+      ],
+      "status": "native_de_fr_es_added_ja_source_preserved"
+    }
+  ],
+  "credits": {
+    "status": "native_de_fr_es_added_ja_source_preserved",
+    "translated_role_or_prompt_count": 19,
+    "staff_names": "preserved",
+    "strings": [
+      "EXECUTING SECURITY CROSS CHECK",
+      "ACCESS GRANTED",
+      "EXECUTING STAFF ROLL SEQUENCE",
+      "EXECUTIVE PRODUCER",
+      "HIROSHI YAMAUCHI",
+      "PRODUCER",
+      "SHIGERU MIYAMOTO",
+      "DIRECTOR",
+      "KATSUYA EGUCHI",
+      "ASSISTANT DIRECTOR",
+      "YOICHI YAMADA",
+      "PROGRAMMERS",
+      "DYLAN CUTHBERT",
+      "TAKUMI KAWAGOE",
+      "YASUHIRO KAWAGUCHI",
+      "ASSISTANT PROGRAMMER",
+      "HAJIME YAJIMA",
+      "PROGRAM ASSIST",
+      "ARGONAUT SOFTWARE LTD",
+      "3D SYSTEM PROGRAMMERS",
+      "PETE WARNES",
+      "CARL GRAHAM",
+      "GRAPHIC DESIGNER",
+      "MASANAO ARIMOTO",
+      "3D SHAPE DESIGNER",
+      "TSUYOSHI WATANABE",
+      "SOUND PROGRAMMER",
+      "YOJI INAGAKI",
+      "MUSIC COMPOSERS",
+      "KOZUE ISHIKAWA",
+      "YUMIKO KANKI",
+      "3D TOOL PROGRAMMER",
+      "DAIKI IWAMOTO",
+      "ENGLISH TRANSLATOR",
+      "MARCUS LINDBLOM",
+      "SPECIAL THANKS TO",
+      "TAKAYA IMAMURA",
+      "DAN OWSEN",
+      "KAYOMI MCDONALD",
+      "ROBIN KROUSE",
+      "ISAAC MARSHALL",
+      "NINTENDO OF AMERICA",
+      "PUSH START"
+    ]
+  },
+  "raster_artwork": {
+    "status": "native_archives_and_guarded_oam_patches_implemented",
+    "translated_rectangles": 85,
+    "translated_oam_word_families": 5,
+    "guarded_oam_tables_per_locale": 9,
+    "archives_per_locale": 12,
+    "languages": [
+      "ja",
+      "de",
+      "fr",
+      "es"
+    ],
+    "source_families": [
+      "ASM/CONFIG.ASM",
+      "ASM/WIPECONF.ASM",
+      "ASM/KEYSCR.ASM",
+      "ASM/TITLESUB.ASM",
+      "ASM/BESTSCOR.ASM"
+    ],
+    "notes": "Native result/records, controller, selection, title, map/gameplay HUD and pause artwork uses guarded source-compatible repacked archives. READY/TARGET/ENEMY GONE/CLEAR TIME/TOTAL TIME use a verified private16-tile pool and guarded OAM table remapping; numeric glyphs, DMA sizes and VRAM layout are preserved.",
+    "shared_oam": [
+      {
+        "symbol": "OBJ_READY_R",
+        "address": 775068,
+        "description": "READY letter R; GAMEOBJ init_stageready",
+        "expected_hex": "44f8f8b03400f8b134f800b2360000b336",
+        "entries": [
+          {
+            "x": -8,
+            "y": -8,
+            "character": 176,
+            "attributes": 52,
+            "character_operand_address": 775071,
+            "attribute_operand_address": 775072
+          },
+          {
+            "x": 0,
+            "y": -8,
+            "character": 177,
+            "attributes": 52,
+            "character_operand_address": 775075,
+            "attribute_operand_address": 775076
+          },
+          {
+            "x": -8,
+            "y": 0,
+            "character": 178,
+            "attributes": 54,
+            "character_operand_address": 775079,
+            "attribute_operand_address": 775080
+          },
+          {
+            "x": 0,
+            "y": 0,
+            "character": 179,
+            "attributes": 54,
+            "character_operand_address": 775083,
+            "attribute_operand_address": 775084
+          }
+        ],
+        "status": "localized_using_audited_private_W0_tiles_and_guarded_table_remap"
+      },
+      {
+        "symbol": "OBJ_READY_E",
+        "address": 775085,
+        "description": "READY letter E; GAMEOBJ init_stageready",
+        "expected_hex": "44f8f8b03400f8b434f800b0b60000b4b6",
+        "entries": [
+          {
+            "x": -8,
+            "y": -8,
+            "character": 176,
+            "attributes": 52,
+            "character_operand_address": 775088,
+            "attribute_operand_address": 775089
+          },
+          {
+            "x": 0,
+            "y": -8,
+            "character": 180,
+            "attributes": 52,
+            "character_operand_address": 775092,
+            "attribute_operand_address": 775093
+          },
+          {
+            "x": -8,
+            "y": 0,
+            "character": 176,
+            "attributes": 182,
+            "character_operand_address": 775096,
+            "attribute_operand_address": 775097
+          },
+          {
+            "x": 0,
+            "y": 0,
+            "character": 180,
+            "attributes": 182,
+            "character_operand_address": 775100,
+            "attribute_operand_address": 775101
+          }
+        ],
+        "status": "localized_using_audited_private_W0_tiles_and_guarded_table_remap"
+      },
+      {
+        "symbol": "OBJ_READY_A",
+        "address": 775102,
+        "description": "READY letter A; GAMEOBJ init_stageready",
+        "expected_hex": "44f8f8b53400f8b574f800b2360000b276",
+        "entries": [
+          {
+            "x": -8,
+            "y": -8,
+            "character": 181,
+            "attributes": 52,
+            "character_operand_address": 775105,
+            "attribute_operand_address": 775106
+          },
+          {
+            "x": 0,
+            "y": -8,
+            "character": 181,
+            "attributes": 116,
+            "character_operand_address": 775109,
+            "attribute_operand_address": 775110
+          },
+          {
+            "x": -8,
+            "y": 0,
+            "character": 178,
+            "attributes": 54,
+            "character_operand_address": 775113,
+            "attribute_operand_address": 775114
+          },
+          {
+            "x": 0,
+            "y": 0,
+            "character": 178,
+            "attributes": 118,
+            "character_operand_address": 775117,
+            "attribute_operand_address": 775118
+          }
+        ],
+        "status": "localized_using_audited_private_W0_tiles_and_guarded_table_remap"
+      },
+      {
+        "symbol": "OBJ_READY_D",
+        "address": 775119,
+        "description": "READY letter D; GAMEOBJ init_stageready",
+        "expected_hex": "44f8f8b63400f8b734f800b6b60000b7b6",
+        "entries": [
+          {
+            "x": -8,
+            "y": -8,
+            "character": 182,
+            "attributes": 52,
+            "character_operand_address": 775122,
+            "attribute_operand_address": 775123
+          },
+          {
+            "x": 0,
+            "y": -8,
+            "character": 183,
+            "attributes": 52,
+            "character_operand_address": 775126,
+            "attribute_operand_address": 775127
+          },
+          {
+            "x": -8,
+            "y": 0,
+            "character": 182,
+            "attributes": 182,
+            "character_operand_address": 775130,
+            "attribute_operand_address": 775131
+          },
+          {
+            "x": 0,
+            "y": 0,
+            "character": 183,
+            "attributes": 182,
+            "character_operand_address": 775134,
+            "attribute_operand_address": 775135
+          }
+        ],
+        "status": "localized_using_audited_private_W0_tiles_and_guarded_table_remap"
+      },
+      {
+        "symbol": "OBJ_READY_Y",
+        "address": 775136,
+        "description": "READY letter Y; GAMEOBJ init_stageready",
+        "expected_hex": "44f8f8b83400f8b874f800b9360000b976",
+        "entries": [
+          {
+            "x": -8,
+            "y": -8,
+            "character": 184,
+            "attributes": 52,
+            "character_operand_address": 775139,
+            "attribute_operand_address": 775140
+          },
+          {
+            "x": 0,
+            "y": -8,
+            "character": 184,
+            "attributes": 116,
+            "character_operand_address": 775143,
+            "attribute_operand_address": 775144
+          },
+          {
+            "x": -8,
+            "y": 0,
+            "character": 185,
+            "attributes": 54,
+            "character_operand_address": 775147,
+            "attribute_operand_address": 775148
+          },
+          {
+            "x": 0,
+            "y": 0,
+            "character": 185,
+            "attributes": 118,
+            "character_operand_address": 775151,
+            "attribute_operand_address": 775152
+          }
+        ],
+        "status": "localized_using_audited_private_W0_tiles_and_guarded_table_remap"
+      },
+      {
+        "symbol": "OBJ_TARGET",
+        "address": 775402,
+        "description": "Large TARGET; MISSOBJ Set_enemytargetOBJ",
+        "expected_hex": "4ce8f85130e8006130f0f85230f0006230f8f8ab30f800ac3000f853300000633008f86030080060b010f8513010006130",
+        "entries": [
+          {
+            "x": -24,
+            "y": -8,
+            "character": 81,
+            "attributes": 48,
+            "character_operand_address": 775405,
+            "attribute_operand_address": 775406
+          },
+          {
+            "x": -24,
+            "y": 0,
+            "character": 97,
+            "attributes": 48,
+            "character_operand_address": 775409,
+            "attribute_operand_address": 775410
+          },
+          {
+            "x": -16,
+            "y": -8,
+            "character": 82,
+            "attributes": 48,
+            "character_operand_address": 775413,
+            "attribute_operand_address": 775414
+          },
+          {
+            "x": -16,
+            "y": 0,
+            "character": 98,
+            "attributes": 48,
+            "character_operand_address": 775417,
+            "attribute_operand_address": 775418
+          },
+          {
+            "x": -8,
+            "y": -8,
+            "character": 171,
+            "attributes": 48,
+            "character_operand_address": 775421,
+            "attribute_operand_address": 775422
+          },
+          {
+            "x": -8,
+            "y": 0,
+            "character": 172,
+            "attributes": 48,
+            "character_operand_address": 775425,
+            "attribute_operand_address": 775426
+          },
+          {
+            "x": 0,
+            "y": -8,
+            "character": 83,
+            "attributes": 48,
+            "character_operand_address": 775429,
+            "attribute_operand_address": 775430
+          },
+          {
+            "x": 0,
+            "y": 0,
+            "character": 99,
+            "attributes": 48,
+            "character_operand_address": 775433,
+            "attribute_operand_address": 775434
+          },
+          {
+            "x": 8,
+            "y": -8,
+            "character": 96,
+            "attributes": 48,
+            "character_operand_address": 775437,
+            "attribute_operand_address": 775438
+          },
+          {
+            "x": 8,
+            "y": 0,
+            "character": 96,
+            "attributes": 176,
+            "character_operand_address": 775441,
+            "attribute_operand_address": 775442
+          },
+          {
+            "x": 16,
+            "y": -8,
+            "character": 81,
+            "attributes": 48,
+            "character_operand_address": 775445,
+            "attribute_operand_address": 775446
+          },
+          {
+            "x": 16,
+            "y": 0,
+            "character": 97,
+            "attributes": 48,
+            "character_operand_address": 775449,
+            "attribute_operand_address": 775450
+          }
+        ],
+        "status": "localized_using_audited_private_W0_tiles_and_guarded_table_remap"
+      },
+      {
+        "symbol": "OBJ_ENEMYGONE",
+        "address": 774479,
+        "description": "ENEMY GONE; GAMEOBJ demo_enemygone",
+        "expected_hex": "60b00060b2b0f86032b8f8ba32b80058b2c00060b2c0f86032c80058b2c8f8bb32d0006132d0f8bd32e00055b2e0f85532e80055b2e8f85832f0006132f0f85132000055b200f8553208004f3208f8603218f8ab321800ac322000623220f85232280058b228f8ba323000633230f85332380060b238f8603248f861b24800ad32",
+        "entries": [
+          {
+            "x": -80,
+            "y": 0,
+            "character": 96,
+            "attributes": 178,
+            "character_operand_address": 774482,
+            "attribute_operand_address": 774483
+          },
+          {
+            "x": -80,
+            "y": -8,
+            "character": 96,
+            "attributes": 50,
+            "character_operand_address": 774486,
+            "attribute_operand_address": 774487
+          },
+          {
+            "x": -72,
+            "y": -8,
+            "character": 186,
+            "attributes": 50,
+            "character_operand_address": 774490,
+            "attribute_operand_address": 774491
+          },
+          {
+            "x": -72,
+            "y": 0,
+            "character": 88,
+            "attributes": 178,
+            "character_operand_address": 774494,
+            "attribute_operand_address": 774495
+          },
+          {
+            "x": -64,
+            "y": 0,
+            "character": 96,
+            "attributes": 178,
+            "character_operand_address": 774498,
+            "attribute_operand_address": 774499
+          },
+          {
+            "x": -64,
+            "y": -8,
+            "character": 96,
+            "attributes": 50,
+            "character_operand_address": 774502,
+            "attribute_operand_address": 774503
+          },
+          {
+            "x": -56,
+            "y": 0,
+            "character": 88,
+            "attributes": 178,
+            "character_operand_address": 774506,
+            "attribute_operand_address": 774507
+          },
+          {
+            "x": -56,
+            "y": -8,
+            "character": 187,
+            "attributes": 50,
+            "character_operand_address": 774510,
+            "attribute_operand_address": 774511
+          },
+          {
+            "x": -48,
+            "y": 0,
+            "character": 97,
+            "attributes": 50,
+            "character_operand_address": 774514,
+            "attribute_operand_address": 774515
+          },
+          {
+            "x": -48,
+            "y": -8,
+            "character": 189,
+            "attributes": 50,
+            "character_operand_address": 774518,
+            "attribute_operand_address": 774519
+          },
+          {
+            "x": -32,
+            "y": 0,
+            "character": 85,
+            "attributes": 178,
+            "character_operand_address": 774522,
+            "attribute_operand_address": 774523
+          },
+          {
+            "x": -32,
+            "y": -8,
+            "character": 85,
+            "attributes": 50,
+            "character_operand_address": 774526,
+            "attribute_operand_address": 774527
+          },
+          {
+            "x": -24,
+            "y": 0,
+            "character": 85,
+            "attributes": 178,
+            "character_operand_address": 774530,
+            "attribute_operand_address": 774531
+          },
+          {
+            "x": -24,
+            "y": -8,
+            "character": 88,
+            "attributes": 50,
+            "character_operand_address": 774534,
+            "attribute_operand_address": 774535
+          },
+          {
+            "x": -16,
+            "y": 0,
+            "character": 97,
+            "attributes": 50,
+            "character_operand_address": 774538,
+            "attribute_operand_address": 774539
+          },
+          {
+            "x": -16,
+            "y": -8,
+            "character": 81,
+            "attributes": 50,
+            "character_operand_address": 774542,
+            "attribute_operand_address": 774543
+          },
+          {
+            "x": 0,
+            "y": 0,
+            "character": 85,
+            "attributes": 178,
+            "character_operand_address": 774546,
+            "attribute_operand_address": 774547
+          },
+          {
+            "x": 0,
+            "y": -8,
+            "character": 85,
+            "attributes": 50,
+            "character_operand_address": 774550,
+            "attribute_operand_address": 774551
+          },
+          {
+            "x": 8,
+            "y": 0,
+            "character": 79,
+            "attributes": 50,
+            "character_operand_address": 774554,
+            "attribute_operand_address": 774555
+          },
+          {
+            "x": 8,
+            "y": -8,
+            "character": 96,
+            "attributes": 50,
+            "character_operand_address": 774558,
+            "attribute_operand_address": 774559
+          },
+          {
+            "x": 24,
+            "y": -8,
+            "character": 171,
+            "attributes": 50,
+            "character_operand_address": 774562,
+            "attribute_operand_address": 774563
+          },
+          {
+            "x": 24,
+            "y": 0,
+            "character": 172,
+            "attributes": 50,
+            "character_operand_address": 774566,
+            "attribute_operand_address": 774567
+          },
+          {
+            "x": 32,
+            "y": 0,
+            "character": 98,
+            "attributes": 50,
+            "character_operand_address": 774570,
+            "attribute_operand_address": 774571
+          },
+          {
+            "x": 32,
+            "y": -8,
+            "character": 82,
+            "attributes": 50,
+            "character_operand_address": 774574,
+            "attribute_operand_address": 774575
+          },
+          {
+            "x": 40,
+            "y": 0,
+            "character": 88,
+            "attributes": 178,
+            "character_operand_address": 774578,
+            "attribute_operand_address": 774579
+          },
+          {
+            "x": 40,
+            "y": -8,
+            "character": 186,
+            "attributes": 50,
+            "character_operand_address": 774582,
+            "attribute_operand_address": 774583
+          },
+          {
+            "x": 48,
+            "y": 0,
+            "character": 99,
+            "attributes": 50,
+            "character_operand_address": 774586,
+            "attribute_operand_address": 774587
+          },
+          {
+            "x": 48,
+            "y": -8,
+            "character": 83,
+            "attributes": 50,
+            "character_operand_address": 774590,
+            "attribute_operand_address": 774591
+          },
+          {
+            "x": 56,
+            "y": 0,
+            "character": 96,
+            "attributes": 178,
+            "character_operand_address": 774594,
+            "attribute_operand_address": 774595
+          },
+          {
+            "x": 56,
+            "y": -8,
+            "character": 96,
+            "attributes": 50,
+            "character_operand_address": 774598,
+            "attribute_operand_address": 774599
+          },
+          {
+            "x": 72,
+            "y": -8,
+            "character": 97,
+            "attributes": 178,
+            "character_operand_address": 774602,
+            "attribute_operand_address": 774603
+          },
+          {
+            "x": 72,
+            "y": 0,
+            "character": 173,
+            "attributes": 50,
+            "character_operand_address": 774606,
+            "attribute_operand_address": 774607
+          }
+        ],
+        "status": "localized_using_audited_private_W0_tiles_and_guarded_table_remap"
+      },
+      {
+        "symbol": "OBJ_CLEARTIME",
+        "address": 776213,
+        "description": "CLEAR TIME; GAMEOBJ disp_cleartotalobj",
+        "expected_hex": "5200005334000853b4080054340808643410006034100860b418005234180862342000ab342008ac343000513430086134380061b4380861344000bb34400858b448006034480860b4",
+        "entries": [
+          {
+            "x": 0,
+            "y": 0,
+            "character": 83,
+            "attributes": 52,
+            "character_operand_address": 776216,
+            "attribute_operand_address": 776217
+          },
+          {
+            "x": 0,
+            "y": 8,
+            "character": 83,
+            "attributes": 180,
+            "character_operand_address": 776220,
+            "attribute_operand_address": 776221
+          },
+          {
+            "x": 8,
+            "y": 0,
+            "character": 84,
+            "attributes": 52,
+            "character_operand_address": 776224,
+            "attribute_operand_address": 776225
+          },
+          {
+            "x": 8,
+            "y": 8,
+            "character": 100,
+            "attributes": 52,
+            "character_operand_address": 776228,
+            "attribute_operand_address": 776229
+          },
+          {
+            "x": 16,
+            "y": 0,
+            "character": 96,
+            "attributes": 52,
+            "character_operand_address": 776232,
+            "attribute_operand_address": 776233
+          },
+          {
+            "x": 16,
+            "y": 8,
+            "character": 96,
+            "attributes": 180,
+            "character_operand_address": 776236,
+            "attribute_operand_address": 776237
+          },
+          {
+            "x": 24,
+            "y": 0,
+            "character": 82,
+            "attributes": 52,
+            "character_operand_address": 776240,
+            "attribute_operand_address": 776241
+          },
+          {
+            "x": 24,
+            "y": 8,
+            "character": 98,
+            "attributes": 52,
+            "character_operand_address": 776244,
+            "attribute_operand_address": 776245
+          },
+          {
+            "x": 32,
+            "y": 0,
+            "character": 171,
+            "attributes": 52,
+            "character_operand_address": 776248,
+            "attribute_operand_address": 776249
+          },
+          {
+            "x": 32,
+            "y": 8,
+            "character": 172,
+            "attributes": 52,
+            "character_operand_address": 776252,
+            "attribute_operand_address": 776253
+          },
+          {
+            "x": 48,
+            "y": 0,
+            "character": 81,
+            "attributes": 52,
+            "character_operand_address": 776256,
+            "attribute_operand_address": 776257
+          },
+          {
+            "x": 48,
+            "y": 8,
+            "character": 97,
+            "attributes": 52,
+            "character_operand_address": 776260,
+            "attribute_operand_address": 776261
+          },
+          {
+            "x": 56,
+            "y": 0,
+            "character": 97,
+            "attributes": 180,
+            "character_operand_address": 776264,
+            "attribute_operand_address": 776265
+          },
+          {
+            "x": 56,
+            "y": 8,
+            "character": 97,
+            "attributes": 52,
+            "character_operand_address": 776268,
+            "attribute_operand_address": 776269
+          },
+          {
+            "x": 64,
+            "y": 0,
+            "character": 187,
+            "attributes": 52,
+            "character_operand_address": 776272,
+            "attribute_operand_address": 776273
+          },
+          {
+            "x": 64,
+            "y": 8,
+            "character": 88,
+            "attributes": 180,
+            "character_operand_address": 776276,
+            "attribute_operand_address": 776277
+          },
+          {
+            "x": 72,
+            "y": 0,
+            "character": 96,
+            "attributes": 52,
+            "character_operand_address": 776280,
+            "attribute_operand_address": 776281
+          },
+          {
+            "x": 72,
+            "y": 8,
+            "character": 96,
+            "attributes": 180,
+            "character_operand_address": 776284,
+            "attribute_operand_address": 776285
+          }
+        ],
+        "status": "localized_using_audited_private_W0_tiles_and_guarded_table_remap"
+      },
+      {
+        "symbol": "OBJ_TOTALTIME",
+        "address": 776286,
+        "description": "TOTAL TIME; GAMEOBJ disp_cleartotalobj",
+        "expected_hex": "490000cc32080070321000cc321800cd322000ce323000cc323800cf324000dc324800dd32",
+        "entries": [
+          {
+            "x": 0,
+            "y": 0,
+            "character": 204,
+            "attributes": 50,
+            "character_operand_address": 776289,
+            "attribute_operand_address": 776290
+          },
+          {
+            "x": 8,
+            "y": 0,
+            "character": 112,
+            "attributes": 50,
+            "character_operand_address": 776293,
+            "attribute_operand_address": 776294
+          },
+          {
+            "x": 16,
+            "y": 0,
+            "character": 204,
+            "attributes": 50,
+            "character_operand_address": 776297,
+            "attribute_operand_address": 776298
+          },
+          {
+            "x": 24,
+            "y": 0,
+            "character": 205,
+            "attributes": 50,
+            "character_operand_address": 776301,
+            "attribute_operand_address": 776302
+          },
+          {
+            "x": 32,
+            "y": 0,
+            "character": 206,
+            "attributes": 50,
+            "character_operand_address": 776305,
+            "attribute_operand_address": 776306
+          },
+          {
+            "x": 48,
+            "y": 0,
+            "character": 204,
+            "attributes": 50,
+            "character_operand_address": 776309,
+            "attribute_operand_address": 776310
+          },
+          {
+            "x": 56,
+            "y": 0,
+            "character": 207,
+            "attributes": 50,
+            "character_operand_address": 776313,
+            "attribute_operand_address": 776314
+          },
+          {
+            "x": 64,
+            "y": 0,
+            "character": 220,
+            "attributes": 50,
+            "character_operand_address": 776317,
+            "attribute_operand_address": 776318
+          },
+          {
+            "x": 72,
+            "y": 0,
+            "character": 221,
+            "attributes": 50,
+            "character_operand_address": 776321,
+            "attribute_operand_address": 776322
+          }
+        ],
+        "status": "localized_using_audited_private_W0_tiles_and_guarded_table_remap"
+      }
+    ]
+  },
+  "japanese_source_style": {
+    "retained_english": [
+      "direct 3D end cards",
+      "small cursor labels",
+      "staff-credit roles"
+    ],
+    "notes": "These source Japanese paths retain the original English alphabet. The source dialogue, host-selected menus and translated raster UI use Japanese glyphs."
+  },
+  "legacy_exclusions": [
+    "ASM/GAMETEXT.ASM is inside IFEQ 1",
+    "INC/GERMAN.INC contains legacy Star Fox 1 dialogue, not an SF2 German script"
+  ],
+  "complete_in_game_localization": false,
+  "remaining_implementation_gaps": [],
+  "acceptance_required": [
+    "Full scene playthrough in each locale",
+    "Independent fluent-speaker acceptance of authored DE/FR/ES translations"
+  ]
+}

@@ -649,6 +649,26 @@ static void reference_chromatic(const Framebuffer& frame,
 }
 
 int main(int argc, char** argv) {
+    {
+        // Native PPU blends can differ from every source palette entry.
+        // Filtering must retain the composed colours of flashes and fades.
+        Framebuffer frame{4,4};
+        frame.enable_layer_tags(true); frame.clear(1);
+        std::fill(frame.layer_tags().begin(),frame.layer_tags().end(),
+            static_cast<std::uint8_t>(starfox::render::PixelLayer::two_d));
+        std::array<starfox::render::Rgba8,256> palette{};
+        palette[1]={255,0,0,255};
+        std::vector<std::uint8_t> composed(4*4*4);
+        for(std::size_t i=0;i<composed.size();i+=4) {
+            composed[i]=0;composed[i+1]=255;composed[i+2]=0;composed[i+3]=255;
+        }
+        const auto expected=composed;
+        starfox::render::PixelFilterScratch scratch;
+        starfox::render::RowWorkers workers;
+        starfox::render::apply_two_d_filter(starfox::render::TwoDFilter::edge,
+            frame,palette,composed,scratch,workers,false,true);
+        require(composed==expected,"2D filter discarded native PPU-composed colours");
+    }
     const auto order=starfox::simulation::pregame_menu_order(starfox::simulation::PregamePage::three_d);
     require(std::find(order.begin(),order.end(),31U)==order.end(),"Removed add-on row remains in menu navigation");
     require(order.back()==23U,"Removed add-on row displaced BACK");

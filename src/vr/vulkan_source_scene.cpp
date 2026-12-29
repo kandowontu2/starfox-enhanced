@@ -248,6 +248,7 @@ bool VulkanSourceScene::record(VkCommandBuffer command,VkExtent2D extent,const E
             auto draw_camera=camera;
             if(state_->source_packets[draw.packet_index].preserve_native_colour
                 || is_source_shadow_pass(state_->handles[draw.packet_index])) draw_camera.effects={0,0,0,camera.effects[3]};
+            draw_camera.effects[3]=source_receiver_effects(draw_camera.effects[3],state_->source_packets[draw.packet_index].unlit);
             if(!draw.model->record_graphics(command,extent,*model_eye_camera(draw_camera,draw.placement),painter)) return false;
         }
         return true;
@@ -260,6 +261,7 @@ bool VulkanSourceScene::record(VkCommandBuffer command,VkExtent2D extent,const E
         auto draw_camera=camera;
         if(draw.model && (state_->source_packets[draw.packet_index].preserve_native_colour
             || is_source_shadow_pass(state_->handles[draw.packet_index]))) draw_camera.effects={};
+        if(draw.model)draw_camera.effects[3]=source_receiver_effects(draw_camera.effects[3],state_->source_packets[draw.packet_index].unlit);
         if(draw.model && !(replacement_shadows_ready && is_source_shadow_pass(state_->handles[draw.packet_index]))
             && !draw.model->record_graphics(command,extent,*model_eye_camera(draw_camera,draw.placement))) return false;
     }

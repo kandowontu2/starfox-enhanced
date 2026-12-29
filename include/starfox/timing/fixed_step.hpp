@@ -12,6 +12,13 @@ namespace starfox::timing {
 inline constexpr std::uint32_t kSimulationHz = 20;
 inline constexpr std::uint32_t kPresentationHz = 60;
 
+// Resynchronize only after missing a whole additional display interval.
+// Ordinary timer overshoot must not accumulate into clock drift.
+[[nodiscard]] constexpr bool missed_display_interval(
+    std::chrono::nanoseconds late, std::uint32_t hz) noexcept {
+    return hz && late.count() >= 1'000'000'000LL / hz;
+}
+
 // Tab accelerates the source clock by 100%; Ctrl and Shift raise that to the
 // requested 200% and 400% boosts (2x, 3x and 5x total speed respectively).
 // Ctrl+Shift+grave is the separate 2000% test mode (20x total speed).

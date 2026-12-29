@@ -71,7 +71,8 @@ void apply_two_d_filter(
     std::vector<std::uint8_t>& rgba,
     PixelFilterScratch& scratch,
     RowWorkers& workers,
-    bool highlight = false);
+    bool highlight = false,
+    bool use_rgba_source = false);
 
 // Filters a standalone source-raster layer that composites in RGBA after the
 // main frame and so never reaches the tagged framebuffer -- the planet

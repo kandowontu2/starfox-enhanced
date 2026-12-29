@@ -11,6 +11,7 @@
 #include "starfox/vr/background_tiles.hpp"
 #include "starfox/vr/game_model_pose.hpp"
 #include "starfox/vr/pause_sandbox.hpp"
+#include "starfox/vr/source_ray_policy.hpp"
 #include "starfox/render/grid_line_history.hpp"
 #include "starfox/render/grid_line_sample.hpp"
 #include <iostream>
@@ -25,6 +26,40 @@ namespace {void require(bool value,const std::source_location& where=std::source
     if(!value) throw std::runtime_error("Native draw packet assertion failed at line "+std::to_string(where.line()));
 }}
 int main() try {
+    {
+        const auto symbols=assets::SymbolMap::parse(
+            "LASERLINE $008000\nBEAM_2L $008010\nBOSS_8_0 $008020\nDRAGON_HEAD $008030\n"
+            "LAUNCHER $008040\nXHAIR2 $008060\nFLASH_STRAT $018500\n");
+        vr::GameSceneSnapshot scene;vr::SourceModelPackets visible;
+        constexpr std::array<std::uint16_t,7> shapes{0x8000,0x8010,0x8020,0x8030,0x8040,0x8060,0x8050};
+        for(unsigned i=0;i<shapes.size();++i) {
+            vr::GameSceneObject object;object.handle=simulation::ObjectHandle(i+1U);
+            object.object.shape=object.presentation.shape=shapes[i];
+            if(i==6)object.object.strategy_address=0x18500;
+            scene.objects.push_back(object);
+            visible.handles.push_back(i+1U);vr::DrawPacket packet;packet.geometry.vertices.resize(3);
+            visible.packets.push_back(packet);
+            vr::SourceComputeModel compute;compute.key=i+1U;compute.packet_index=i;
+            visible.compute_models.push_back(std::move(compute));
+        }
+        const auto retained=visible;
+        auto rays=visible;vr::SourceRayPolicy(symbols).apply(rays,scene);
+        require(vr::same_draw_geometry(visible.packets,retained.packets) && visible.compute_models.size()==7);
+        require(rays.handles==visible.handles && rays.packets.size()==7 && rays.compute_models.size()==2);
+        for(unsigned i=0;i<shapes.size();++i)
+            require(rays.packets[i].geometry.vertex_view().size()==((i==3 || i==4)?3U:0U));
+        require(rays.compute_models[0].key==4 && rays.compute_models[1].key==5);
+        for(unsigned low=0;low<256;++low) {
+            const auto word=0xa5a50000U|low;
+            require(vr::source_receiver_effects(word,false)==word);
+            require(vr::source_receiver_effects(word,true)==(word&~12U));
+        }
+        auto packet=visible.packets.front(),changed=packet;
+        require(vr::same_draw_geometry(std::span(&packet,1),std::span(&changed,1)));
+        changed.unlit=true;
+        require(!vr::same_draw_geometry(std::span(&packet,1),std::span(&changed,1)));
+        require(changed.geometry.vertex_view().size()==packet.geometry.vertex_view().size());
+    }
     {
         const auto settled=vr::photographic_scroll_correction(12,-8,1);
         const auto neutral=vr::photographic_body_motion({128,112});require(settled==neutral);

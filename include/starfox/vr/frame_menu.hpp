@@ -4,6 +4,7 @@
 #include "starfox/vr/presentation.hpp"
 #include "starfox/localization/menu_catalog.hpp"
 #include "starfox/render/effect_types.hpp"
+#include "starfox/audio/output_options.hpp"
 #include <algorithm>
 #include <array>
 #include <optional>
@@ -13,7 +14,7 @@
 namespace starfox::vr {
 class FrameMenu {
 public:
-    enum class Page { main,options,cheats,three_d,two_d,presentation,exit_confirmation,reset_confirmation };
+    enum class Page { main,options,cheats,three_d,two_d,presentation,exit_confirmation,reset_confirmation,audio };
     Page page{Page::main};
     PresentationPreferences presentation;
     unsigned recenter_revision{};
@@ -52,6 +53,8 @@ public:
     bool ray_tracing_enabled() const noexcept {return ray_tracing && ray_tracing_available;}
     unsigned language{},selection{},revision{},default_laser{},selected_level{};
     unsigned music_volume{100},sfx_volume{100},crosshair_colour{};
+    audio::OutputOptions audio_output{};
+    static constexpr unsigned audio_row=12;
     unsigned steer_sensitivity_index{};
     // OpenXR haptic strength, percent (0..100, default 60 = 0.6).
     unsigned haptics_percent{60};
@@ -73,8 +76,9 @@ public:
     std::array<std::vector<unsigned>,2> level_choices{{{0},{0}}};
     // Versioned preferences deliberately exclude navigation, level jumps and
     // cartridge availability. Those belong to the current session only.
-    std::array<uint8_t,29> preferences() const noexcept {
-        return {'S','F','V','R',9,uint8_t(language),uint8_t(invincibility?2U:god_mode?1U:0U),
+    std::array<uint8_t,33> preferences() const noexcept {
+        const auto output=audio::sanitize_output_options(audio_output);
+        return {'S','F','V','R',10,uint8_t(language),uint8_t(invincibility?2U:god_mode?1U:0U),
             uint8_t(default_laser),uint8_t(msu_music),uint8_t(music_volume),
             uint8_t(sfx_volume),uint8_t(unsigned(unlocked_pace)|(unsigned(ray_tracing)<<1)|(unsigned(enhanced_sky)<<2)
                 |(steer_sensitivity_index<<3)),uint8_t(crosshair_colour),
@@ -82,13 +86,14 @@ public:
             uint8_t(model_effect),uint8_t(world_effect),uint8_t(model_intensity),uint8_t(world_intensity),
             uint8_t(presentation.cockpit),uint8_t(presentation.world_scale),uint8_t(presentation.head_translation),
             uint8_t(presentation.origin_x+100),uint8_t(presentation.origin_y+100),uint8_t(presentation.origin_z+100),uint8_t(presentation.follow_ship_rotation),
-            uint8_t(std::min(haptics_percent,100U)),uint8_t(std::min(refresh_choice,2U))};
+            uint8_t(std::min(haptics_percent,100U)),uint8_t(std::min(refresh_choice,2U)),
+            uint8_t(output.mode),output.master_volume,output.stereo_width,uint8_t(output.night_mode)};
     }
     bool restore_preferences(std::span<const uint8_t> bytes) noexcept {
-        if((bytes.size()!=16 && bytes.size()!=20 && bytes.size()!=26 && bytes.size()!=27 && bytes.size()!=28 && bytes.size()!=29) || bytes[0]!='S' || bytes[1]!='F' || bytes[2]!='V'
-            || bytes[3]!='R' || (bytes[4]<1 || bytes[4]>9) || bytes[5]>=6 || bytes[7]>=3
+        if((bytes.size()!=16 && bytes.size()!=20 && bytes.size()!=26 && bytes.size()!=27 && bytes.size()!=28 && bytes.size()!=29 && bytes.size()!=33) || bytes[0]!='S' || bytes[1]!='F' || bytes[2]!='V'
+            || bytes[3]!='R' || (bytes[4]<1 || bytes[4]>10) || bytes[5]>=6 || bytes[7]>=3
             || bytes[9]>100 || bytes[10]>100 || bytes[12]>=8) return false;
-        if(bytes.size()!=(bytes[4]>=9?29U:bytes[4]>=8?28U:bytes[4]>=7?27U:bytes[4]>=6?26U:bytes[4]>=4?20U:16U)) return false;
+        if(bytes.size()!=(bytes[4]>=10?33U:bytes[4]>=9?29U:bytes[4]>=8?28U:bytes[4]>=7?27U:bytes[4]>=6?26U:bytes[4]>=4?20U:16U)) return false;
         if(bytes[4]>=4) {
             for(unsigned i:{16U,17U}) {
                 bool valid=false;for(auto effect:supported_effects) valid|=bytes[i]==effect;
@@ -106,6 +111,7 @@ public:
         if(bytes[4]>=7 && bytes[26]>1) return false;
         if(bytes[4]>=8 && bytes[27]>100) return false;
         if(bytes[4]>=9 && bytes[28]>2) return false;
+        if(bytes[4]>=10 && (bytes[29]>2 || bytes[30]>100 || bytes[31]>150 || bytes[32]>1))return false;
         presentation={};
         if(bytes[4]>=6) presentation={bytes[20]!=0,bytes[22],bytes[21],int(bytes[23])-100,int(bytes[24])-100,int(bytes[25])-100};
         if(bytes[4]>=7) presentation.follow_ship_rotation=bytes[26]!=0;
@@ -121,6 +127,7 @@ public:
         infinite_lives=bytes[4]>=3 && (bytes[15]&2)!=0;++revision;
         model_effect=bytes[4]>=4?bytes[16]:0;world_effect=bytes[4]>=4?bytes[17]:0;
         model_intensity=bytes[4]>=4?bytes[18]:100;world_intensity=bytes[4]>=4?bytes[19]:100;
+        audio_output=bytes[4]>=10?audio::OutputOptions{static_cast<audio::OutputMode>(bytes[29]),bytes[30],bytes[31],bytes[32]!=0}:audio::OutputOptions{};
         return true;
     }
     unsigned row_count() const noexcept {
@@ -128,7 +135,8 @@ public:
         case Page::presentation: return 10;
         case Page::exit_confirmation: case Page::reset_confirmation: return 2;
         case Page::main: return runtime?7:6; // RESET GAME only mid-game
-        case Page::options: return 12;
+        case Page::options: return 13;
+        case Page::audio: return 7;
         case Page::three_d: return ray_tracing_available?5:4;
         case Page::two_d: return 5;
         default: return 7;
@@ -137,7 +145,16 @@ public:
     // Main page rows: 0..3 settings, 4 RESUME/START GAME, [5 RESET GAME], last QUIT TO STEAM.
     unsigned reset_row() const noexcept {return 5;}
     unsigned quit_row() const noexcept {return runtime?6:5;}
-    unsigned first_visible_row() const noexcept {return selection<6?0:selection-5;}
+    // Audio displays before Back while both existing action IDs stay stable.
+    unsigned row_at_display(unsigned row) const noexcept {
+        if(page==Page::options) {
+            if(row==audio_row-1)return audio_row;
+            if(row==audio_row)return audio_row-1;
+        }
+        return row;
+    }
+    unsigned display_selection() const noexcept {return row_at_display(selection);}
+    unsigned first_visible_row() const noexcept {const auto row=display_selection();return row<6?0:row-5;}
     VrControls gameplay_controls(VrControls controls) const noexcept {
         // Native mapping is Y=fire, X=boost, A=bomb, B=brake.
         // Keep menu confirmation unchanged when gameplay buttons are swapped.
@@ -167,6 +184,7 @@ public:
         case Page::three_d: page=Page::options;selection=6;break;
         case Page::two_d: page=Page::options;selection=7;break;
         case Page::presentation: page=Page::options;selection=10;break;
+        case Page::audio: page=Page::options;selection=audio_row;break;
         case Page::exit_confirmation: page=Page::main;selection=quit_row();break;
         case Page::reset_confirmation: page=Page::main;selection=reset_row();break;
         }
@@ -183,7 +201,7 @@ public:
         if(!open) return;
         if(direction && !direction_held_) {
             const unsigned rows=row_count();
-            selection=(selection+rows+direction)%rows;direction_held_=true;++revision;
+            selection=row_at_display((display_selection()+rows+direction)%rows);direction_held_=true;++revision;
         }
         bool confirmed=false;
         if(confirm && armed_) {
@@ -191,7 +209,7 @@ public:
             if(page==Page::main) {
                 if(selection==0 && alternate_available && !runtime) {extended=!extended;selected_level=0;}
                 else if(selection==1) unlocked_pace=!unlocked_pace;
-                else if(selection==2 && msu_available) msu_music=!msu_music;
+                else if(selection==2 && !extended && msu_available) msu_music=!msu_music;
                 else if(selection==3) {page=Page::options;selection=0;}
                 else if(selection==4) open=false;
                 else if(runtime && selection==reset_row()) {page=Page::reset_confirmation;selection=0;}
@@ -208,7 +226,18 @@ public:
                 else if(selection==8) steer_sensitivity_index=(steer_sensitivity_index+1)%steer_sensitivities.size();
                 else if(selection==9) haptics_percent=(std::min(haptics_percent,100U)+10)%110;
                 else if(selection==10) {page=Page::presentation;selection=0;}
+                else if(selection==audio_row) {page=Page::audio;selection=0;}
                 else {page=Page::main;selection=3;}
+            } else if(page==Page::audio) {
+                audio_output=audio::sanitize_output_options(audio_output);
+                const auto volume=[](unsigned value){return value>=100?0U:std::min(value+10U,100U);};
+                if(selection==0)audio_output.mode=static_cast<audio::OutputMode>((unsigned(audio_output.mode)+1U)%3U);
+                else if(selection==1)audio_output.master_volume=uint8_t(volume(audio_output.master_volume));
+                else if(selection==2)music_volume=volume(music_volume);
+                else if(selection==3)sfx_volume=volume(sfx_volume);
+                else if(selection==4)audio_output.stereo_width=uint8_t(audio_output.stereo_width>=150?0U:std::min(unsigned(audio_output.stereo_width)+25U,150U));
+                else if(selection==5)audio_output.night_mode=!audio_output.night_mode;
+                else {page=Page::options;selection=audio_row;}
             } else if(page==Page::exit_confirmation) {
                 if(selection==1) exit_requested=true;
                 else {page=Page::main;selection=quit_row();}
@@ -266,8 +295,16 @@ public:
             back_armed_=false;back();
         }
     }
-    std::string title() const {return page==Page::exit_confirmation?"QUIT TO STEAM?":page==Page::reset_confirmation?"RESET GAME?":page==Page::presentation?"VR PRESENTATION":page==Page::cheats?"CHEATS":page==Page::options?"OPTIONS":page==Page::three_d?"3D OPTIONS":page==Page::two_d?"2D OPTIONS":"STAR FOX ENHANCED";}
+    std::string title() const {return page==Page::audio?"AUDIO":page==Page::exit_confirmation?"QUIT TO STEAM?":page==Page::reset_confirmation?"RESET GAME?":page==Page::presentation?"VR PRESENTATION":page==Page::cheats?"CHEATS":page==Page::options?"OPTIONS":page==Page::three_d?"3D OPTIONS":page==Page::two_d?"2D OPTIONS":"STAR FOX ENHANCED";}
     std::vector<std::string> labels() const {
+        if(page==Page::audio) {
+            const auto output=audio::sanitize_output_options(audio_output);
+            constexpr const char* modes[]{"STEREO","MONO","HEADPHONE SURROUND"};
+            return {std::string("AUDIO OUTPUT: ")+modes[unsigned(output.mode)],
+                "MASTER VOLUME: "+std::to_string(output.master_volume)+"%",
+                "MUSIC VOLUME: "+std::to_string(music_volume)+"%","SFX VOLUME: "+std::to_string(sfx_volume)+"%",
+                "STEREO WIDTH: "+std::to_string(output.stereo_width)+"%",std::string("NIGHT MODE: ")+(output.night_mode?"ON":"OFF"),"BACK"};
+        }
         if(page==Page::exit_confirmation) return {"NO / BACK","YES / QUIT TO STEAM"};
         if(page==Page::reset_confirmation) return {"NO / BACK","YES / RESET GAME"};
         if(page==Page::presentation) return {
@@ -304,10 +341,10 @@ public:
             std::string("LANGUAGE: ")+languages[language<6?language:0],"3D OPTIONS","2D OPTIONS",
             "STICK SENSITIVITY: "+std::to_string(steer_sensitivities[steer_sensitivity_index%steer_sensitivities.size()])+"%",
             "HAPTICS STRENGTH: "+(haptics_override?std::to_string(int(*haptics_override*100.F+.5F))+"% ENV"
-                :std::to_string(std::min(haptics_percent,100U))+"%"),"VR PRESENTATION","BACK"};
+                :std::to_string(std::min(haptics_percent,100U))+"%"),"VR PRESENTATION","BACK","AUDIO"};
         std::vector<std::string> rows{std::string("EXPERIENCE: ")+(extended?"STARFOX EX":"ORIGINAL")+(runtime?" (LOCKED)":alternate_available?"":" (ONLY)"),
             std::string("PACE/SPEED: ")+(unlocked_pace?"UNLOCKED 20 HZ":"ORIGINAL"),
-            std::string("MSU-1 MUSIC: ")+(msu_available?(msu_music?"ON":"OFF"):"NOT FOUND"),
+            std::string("MSU-1 MUSIC: ")+(extended?"Only For SF1":msu_available?(msu_music?"ON":"OFF"):"NOT FOUND"),
             "OPTIONS",runtime?"RESUME":"START GAME"};
         if(runtime) rows.push_back("RESET GAME");
         rows.push_back("QUIT TO STEAM");

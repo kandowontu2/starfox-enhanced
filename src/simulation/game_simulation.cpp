@@ -214,10 +214,26 @@ GameSimulation::GameSimulation(
     const std::string& initial_map,
     std::span<const std::uint8_t> cartridge_ram,
     bool source_initialize_direct_map)
+    : GameSimulation(rom, symbols, initial_map, cartridge_ram,
+        source_initialize_direct_map, false) {}
+
+GameSimulation::GameSimulation(
+    const assets::RomImage& rom,
+    const assets::SymbolMap& symbols,
+    const std::string& initial_map,
+    std::span<const std::uint8_t> cartridge_ram,
+    bool source_initialize_direct_map,
+    bool execution_diagnostics)
+    : GameSimulation(rom,symbols,initial_map,cartridge_ram,source_initialize_direct_map,
+        execution_diagnostics,detail::legacy_game_execution_policy()) {}
+
+GameSimulation::GameSimulation(const assets::RomImage& rom,const assets::SymbolMap& symbols,
+    const std::string& initial_map,std::span<const std::uint8_t> cartridge_ram,
+    bool source_initialize_direct_map,bool execution_diagnostics,ExecutionPolicy policy)
     : rom_(&rom),
       symbols_(&symbols),
       objects_(native_object_capacity(symbols), native_object_layout(symbols)),
-      map_(rom, MapDatabase{rom, symbols}, objects_, &symbols),
+      map_(rom, MapDatabase{rom, symbols}, objects_, &symbols, execution_diagnostics, policy),
       strategies_(symbols, objects_, map_),
       trigonometry_(TrigTables::load(rom, symbols)),
       particles_(rom, symbols),
@@ -1162,6 +1178,7 @@ void GameSimulation::enter_pregame_menu() {
     rumble_ = true;
     music_volume_ = 100U;
     sfx_volume_ = 100U;
+    audio_output_options_ = {};
     on_screen_controls_ = true;
     swap_face_buttons_ = false;
     crosshair_colour_ = CrosshairColour::green;
@@ -1216,8 +1233,22 @@ GameTickResult GameSimulation::tick_pregame_menu(
     // D-pad is physically held, while still allowing one immediate tap.
     pregame_horizontal_blocked_ = (input.held & horizontal) != 0U;
 
+    // 3DS keeps its established volume controls; the new host output page is
+    // available only on frontends which render it.
+#if defined(__3DS__)
+    if(pregame_page_==PregamePage::audio) {
+        pregame_selection_=pregame_selection_==2U?6U:pregame_selection_==3U?7U:11U;
+        pregame_page_=PregamePage::options;
+    }
+    if(pregame_page_==PregamePage::options && pregame_selection_==18U)pregame_selection_=6U;
+#else
+    // Older archives selected volume rows directly on OPTIONS.
+    if(pregame_page_==PregamePage::options && (pregame_selection_==6U || pregame_selection_==7U)) {
+        pregame_page_=PregamePage::audio;pregame_selection_-=4U;
+    }
+#endif
     const auto previous_selection = pregame_selection_;
-    const auto order = pregame_menu_order(pregame_page_);
+    const auto order = pregame_menu_order(pregame_page_, experience_);
     if (menu_input.pressed & (starfox::input::up | starfox::input::down)) {
         const auto current = std::find(order.begin(), order.end(), pregame_selection_) - order.begin();
         const auto delta = (menu_input.pressed & starfox::input::up) ? order.size() - 1U : 1U;
@@ -1387,7 +1418,7 @@ GameTickResult GameSimulation::tick_pregame_menu(
             + ((menu_input.pressed & starfox::input::left) ? 3U : 1U)) % 4U));
         queue_sound_effect(0x11U);
     }
-    if(graphics_page && pregame_selection_>=36U && pregame_selection_<=41U && (menu_input.pressed
+    if(experience_ != Experience::starfox2 && graphics_page && pregame_selection_>=36U && pregame_selection_<=41U && (menu_input.pressed
         & (starfox::input::a|starfox::input::select|starfox::input::left|starfox::input::right))) {
         const unsigned field=pregame_selection_-36U, count=render::environment_limits[field];
         environment_[field]=std::uint8_t((environment_[field]+((menu_input.pressed&starfox::input::left)?count-1:1))%count);
@@ -1454,6 +1485,30 @@ GameTickResult GameSimulation::tick_pregame_menu(
         return result;
     }
 
+    if(pregame_page_==PregamePage::audio) {
+        const bool change=(menu_input.pressed & (input::left|input::right|input::a|input::select))!=0;
+        const bool backwards=(menu_input.pressed & input::left)!=0;
+        if((menu_input.pressed & input::b) || (pregame_selection_==6U && change)) {
+            pregame_page_=PregamePage::options;pregame_selection_=18U;
+            queue_sound_effect(0x11U);
+        } else if(change) {
+            const auto step=[&](std::uint8_t value,unsigned maximum) {
+                return std::uint8_t(std::clamp(int(value)+(backwards?-10:10),0,int(maximum)));
+            };
+            switch(pregame_selection_) {
+            case 0: audio_output_options_.mode=static_cast<audio::OutputMode>(
+                (unsigned(audio_output_options_.mode)+(backwards?2U:1U))%3U);break;
+            case 1: audio_output_options_.master_volume=step(audio_output_options_.master_volume,100);break;
+            case 2: if(experience_!=Experience::starfox2)music_volume_=step(music_volume_,100);break;
+            case 3: sfx_volume_=step(sfx_volume_,100);break;
+            case 4: audio_output_options_.stereo_width=step(audio_output_options_.stereo_width,150);break;
+            case 5: audio_output_options_.night_mode=!audio_output_options_.night_mode;break;
+            default:break;
+            }
+            queue_sound_effect(0x11U);
+        }
+        result.audio_port_writes=map_.take_apu_port_writes();return result;
+    }
     if(pregame_page_==PregamePage::updates) {
         // Network and installation are host-owned; simulation owns navigation
         // only. Never let update actions mutate cheats/volume or start a game.
@@ -1486,6 +1541,11 @@ GameTickResult GameSimulation::tick_pregame_menu(
         result.audio_port_writes=map_.take_apu_port_writes();return result;
     }
     if (pregame_page_ == PregamePage::options) {
+        if(pregame_selection_==18U && (menu_input.pressed & (input::a|input::select|input::left|input::right))) {
+            pregame_page_=PregamePage::audio;pregame_selection_=0U;
+            queue_sound_effect(0x11U);
+            result.audio_port_writes=map_.take_apu_port_writes();return result;
+        }
         if(pregame_selection_==17U && (menu_input.pressed & (input::a|input::select))) {
             pregame_page_=PregamePage::updates;pregame_selection_=0U;
             queue_sound_effect(0x11U);
@@ -1555,20 +1615,13 @@ GameTickResult GameSimulation::tick_pregame_menu(
                 swap_face_buttons_ = !swap_face_buttons_;
             }
             queue_sound_effect(0x11U);
-        } else if ((pregame_selection_ == 6U || pregame_selection_ == 7U)
-                   && (menu_input.pressed & (starfox::input::left
-                       | starfox::input::right | starfox::input::select
-                       | starfox::input::a)) != 0U) {
-            auto& volume = pregame_selection_ == 6U
-                ? music_volume_ : sfx_volume_;
-            if ((menu_input.pressed & starfox::input::left) != 0U) {
-                volume = volume >= 10U
-                    ? static_cast<std::uint8_t>(volume - 10U) : 0U;
-            } else {
-                volume = static_cast<std::uint8_t>(
-                    std::min<unsigned>(100U, volume + 10U));
-            }
+#if defined(__3DS__)
+        } else if((pregame_selection_==6U || pregame_selection_==7U) &&
+            (menu_input.pressed & (input::left|input::right|input::a|input::select))) {
+            auto& volume=pregame_selection_==6U?music_volume_:sfx_volume_;
+            volume=std::uint8_t(std::clamp(int(volume)+((menu_input.pressed&input::left)?-10:10),0,100));
             queue_sound_effect(0x11U);
+#endif
         }
         result.audio_port_writes = map_.take_apu_port_writes();
         return result;
@@ -1579,8 +1632,11 @@ GameTickResult GameSimulation::tick_pregame_menu(
             | starfox::input::select | starfox::input::a
             | starfox::input::b)) != 0U;
     if (change_experience) {
-        experience_ = experience_ == Experience::original
-            ? Experience::starfox_ex : Experience::original;
+        experience_ = cycle_experience(experience_,
+            (menu_input.pressed & starfox::input::left) != 0U);
+        if(experience_==Experience::starfox2 && !starfox2_supported_)
+            experience_=cycle_experience(experience_,
+                (menu_input.pressed & starfox::input::left)!=0U);
         queue_sound_effect(0x11U);
     }
 
@@ -1670,6 +1726,7 @@ GameTickResult GameSimulation::tick_pregame_menu(
         && pregame_selection_ <= 11U) {
         switch (pregame_selection_) {
         case 5U:
+            if (experience_ != Experience::original) break;
             if (msu1_available_) msu1_music_ = !msu1_music_;
             else if ((menu_input.pressed
                     & (starfox::input::a | starfox::input::select)) != 0U)
@@ -1778,6 +1835,10 @@ GameTickResult GameSimulation::tick_pregame_menu(
         && (menu_input.pressed & (starfox::input::a | starfox::input::b)) != 0U;
     if (start_pressed || confirm_start) {
         if(runtime_options_open_) {toggle_runtime_options();return result;}
+        if (experience_ == Experience::starfox2) {
+            result.experience_launch_requested = starfox2_supported_;
+            return result;
+        }
         if (menu_preview_) {
             preview_start_requested_ = true;
             return result;

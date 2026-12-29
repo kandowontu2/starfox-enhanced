@@ -7,7 +7,8 @@ namespace starfox::vr {
 // Share the application's actual on-disk loader with the regression tests.
 // The current serializer bounds the read; restore_preferences owns version
 // and field validation, including migration of shorter legacy records.
-inline bool load_startup_preferences(StartupMenu& menu,const std::filesystem::path& path) {
+template<class Menu>
+inline bool load_startup_preferences(Menu& menu,const std::filesystem::path& path) {
     std::ifstream input(path,std::ios::binary);
     if(!input) return false;
     std::array<uint8_t,std::tuple_size_v<decltype(menu.preferences())>+1> bytes{};

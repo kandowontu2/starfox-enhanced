@@ -5,6 +5,17 @@
 
 namespace starfox::simulation {
 
+struct SourceRasterLine {
+    [[nodiscard]] bool operator==(const SourceRasterLine&) const = default;
+    std::uint8_t display{0x80U};
+    std::uint8_t main{}, sub{}, main_window{}, sub_window{};
+    std::array<std::uint8_t,3> window_select{};
+    std::array<std::uint8_t,4> window_edges{};
+    std::uint8_t background_window_logic{}, object_window_logic{};
+    std::uint8_t colour_window{}, colour_math{};
+    std::uint16_t fixed_colour{};
+};
+
 struct SnesPpuState {
     [[nodiscard]] bool operator==(const SnesPpuState&) const = default;
     std::array<std::uint8_t, 64U * 1024U> vram{};
@@ -42,6 +53,12 @@ struct SnesPpuState {
     std::array<std::int16_t, 224> bg2_scanline_scroll_y{};
     bool bg2_scanline_scroll_enabled{};
     bool tunnel_scene{};
+    // Opt-in cartridge HDMA scroll snapshot, indexed BG1 H/V through BG3 H/V.
+    // Ordinary Original/EX presentation retains its existing metadata path.
+    bool source_scroll_enabled{};
+    std::array<std::array<std::int16_t, 224>, 6> source_scroll{};
+    bool source_raster_enabled{};
+    std::array<SourceRasterLine,224> source_raster{};
 };
 
 } // namespace starfox::simulation

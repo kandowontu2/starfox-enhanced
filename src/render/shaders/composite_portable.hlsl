@@ -29,7 +29,7 @@ cbuffer Settings : register(b0,space2) {
     uint lateWidth,lateHeight,backgroundWidth,backgroundHeight;
     uint uniformCpuEnabled,uniformCpuValue,stripeCpuEnabled,stripeCpuValue;
     uint stripeLeft0,stripeRight0,stripeLeft1,stripeRight1;
-    uint hasNativeMsaa,hasLateMsaa,hasBackgroundMsaa,msaaPadding;
+    uint hasNativeMsaa,hasLateMsaa,hasBackgroundMsaa,hasModelColourMath;
 };
 float4 paletteColor(uint value) {
     uint color=palette[value&255];uint3 rgb=uint3(color&255,(color>>8)&255,(color>>16)&255);
@@ -78,7 +78,8 @@ uint backgroundAt(uint2 position,uint2 extent) {
     uint2 p=position*uint2(backgroundWidth,backgroundHeight)/extent;
     return backgroundPixels[p.y*backgroundWidth+p.x];
 }
-uint composedValue(uint2 at,uint cpu,uint2 sampleAt,uint2 sampleExtent,uint2 nativeSample) {
+uint composedValue(uint2 at,uint cpu,uint2 sampleAt,uint2 sampleExtent,uint2 nativeSample,out bool modelVisible) {
+    modelVisible=false;
     uint i=at.y*width+at.x;
     uint value=cpu&65535;
     if(worldOnly && ((value>>8)&255u)==1u) value=0;
@@ -99,7 +100,10 @@ uint composedValue(uint2 at,uint cpu,uint2 sampleAt,uint2 sampleExtent,uint2 nat
         if(all(source>=0) && all(source<int2(sourceReferenceWidth,sourceReferenceHeight)/int(sourceScale))) {
             uint2 p=mosaic>1?sourceSample(source,sub,sampleAt,sampleExtent):nativeSample;
             uint native=nativePixels[p.y*sourceWidth+p.x];
-            if(((native&255u) || (sourceScale>1 && (native&0x80000000u))) && (!worldOnly || nativeTag(native)!=1u || (native&0x10000000u))) value=native&0x9800ffffu;
+            if(((native&255u) || (sourceScale>1 && (native&0x80000000u))) && (!worldOnly || nativeTag(native)!=1u || (native&0x10000000u))) {
+                value=native&0x9800ffffu;
+                modelVisible=true;
+            }
         }
     }
     return value;
@@ -136,7 +140,8 @@ void main(uint3 id:SV_DispatchThreadID,uint lane:SV_GroupIndex) {
                 uint2 nativeSample=0;
                 if(all(source>=0) && all(source<int2(sourceReferenceWidth,sourceReferenceHeight)/int(sourceScale)))
                     nativeSample=sourceSample(source,sub,at,uint2(width,height));
-                uint colour=composedValue(at,cpuAt(ci),at,uint2(width,height),nativeSample)&255u;
+                bool modelVisible;
+                uint colour=composedValue(at,cpuAt(ci),at,uint2(width,height),nativeSample,modelVisible)&255u;
                 InterlockedAdd(edgeCounts[side*256+colour],1);
             }
         }
@@ -162,7 +167,8 @@ void main(uint3 id:SV_DispatchThreadID,uint lane:SV_GroupIndex) {
     uint2 nativeSample=0;
     if(inSource) nativeSample=sourceSample(source,sub,outputAt,uint2(outputWidth,outputHeight));
     uint i=id.y*width+id.x;
-    uint value=composedValue(id.xy,cpu,outputAt,uint2(outputWidth,outputHeight),nativeSample);
+    bool modelVisible;
+    uint value=composedValue(id.xy,cpu,outputAt,uint2(outputWidth,outputHeight),nativeSample,modelVisible);
     float4 normal=0;uint flags=0;
     // Emissive beams (bit 29 from scene_portable) stay unshadowed when the
     // final pixel is still that beam pixel; later overrides clear flags.
@@ -214,6 +220,7 @@ void main(uint3 id:SV_DispatchThreadID,uint lane:SV_GroupIndex) {
         normal=nativeSurfaces[nativeIndex];
     }
     if(marginOrigin && !repairMargins && (logical.x<int(marginOrigin) || logical.x>=int(marginOrigin+marginWidth))) {
+        modelVisible=false;
         value=edgeColours[matchRightMargin?1:(logical.x<int(marginOrigin)?0:1)]|(1u<<8);
         flags&=0x02000000u;normal=0;
         depth=0;temporal=0;
@@ -222,12 +229,14 @@ void main(uint3 id:SV_DispatchThreadID,uint lane:SV_GroupIndex) {
         uint2 p=outputAt*uint2(lateWidth,lateHeight)/uint2(outputWidth,outputHeight);
         uint late=latePixels[p.y*lateWidth+p.x];
         if((late&0x04000000u) && (!worldOnly || nativeTag(late)!=1u || (late&0x10000000u))) {
+            modelVisible=false;
             value=late&0x9800ffffu;
             flags&=0x02000000u;normal=0;
             depth=0;temporal=0;
         }
     }
     if(cpu&0x20000000u) {
+        modelVisible=false;
         value=cpu&65535u;flags&=0x02000000u;normal=0;
         depth=0;temporal=0;
     }
@@ -240,6 +249,22 @@ void main(uint3 id:SV_DispatchThreadID,uint lane:SV_GroupIndex) {
     if(sourceScale>1 && (value&0x80000000u)) {
         uint other=palette[(value>>8)&255];
         rgb=(rgb+uint3(other&255,(other>>8)&255,(other>>16)&255)+1)/2;
+    }
+    if(hasModelColourMath && modelVisible) {
+        // Descriptors follow final logical screen coordinates, independently
+        // of model offsets, source sampling, mosaic and material dither.
+        uint descriptor=palette[256u+uint(logical.y)*(width/scale)+uint(logical.x)];
+        int3 channels=int3(rgb>>3);
+        if(descriptor&0x40000u)channels=0;
+        if(descriptor&0x8000u) {
+            int3 fixedColour=int3(descriptor&31u,(descriptor>>5)&31u,(descriptor>>10)&31u);
+            channels=(descriptor&0x10000u)?channels-fixedColour:channels+fixedColour;
+            // Halve the unsaturated five-bit sum; clamping first would turn
+            // e.g. (31+31)/2 into 15 instead of the source result of 31.
+            if(descriptor&0x20000u)channels/=2;
+        }
+        channels=clamp(channels,0,31);
+        rgb=uint3((channels<<3)|(channels>>2))*((descriptor>>19)&15u)/15u;
     }
     float4 resolved=float4(rgb,colour>>24)/255.0;
     if(hasNativeMsaa || hasLateMsaa || hasBackgroundMsaa) {

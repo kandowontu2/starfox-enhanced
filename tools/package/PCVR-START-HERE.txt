@@ -9,10 +9,14 @@ roll; Start pauses/opens the menu, Back changes view. Stick sensitivity is
 adjustable in OPTIONS. Head tracking still requires the OpenXR headset.
 
 Drag your own supported, unmodified retail Star Fox/Starwing ROM onto
-BUILD-ASSETS.bat. The included builder creates Starfox-Assets.BIN beside
-starfox_pcvr.exe. The builder and player are from the same build; do not reuse
+BUILD-ASSETS.bat and choose 1 (Star Fox / Starwing). The included builder
+creates Starfox-Assets.BIN beside starfox_pcvr.exe. The builder and player are from the same build; do not reuse
 a BIN from an older package. No ROM, generated BIN or music is included.
 Do not distribute those files.
+
+The PCVR player supports Original and EX only. The builder can also create
+Starfox2-Assets.BIN for the flat game, but PCVR has no SF2 experience. Do not
+rename that companion or pass it as --bundle.
 
 Launch with LAUNCH-PCVR.bat so missing-asset and runtime errors remain visible,
 or use:

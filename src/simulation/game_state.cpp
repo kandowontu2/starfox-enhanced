@@ -95,7 +95,8 @@ std::vector<std::uint8_t> GameSimulation::save_state() const {
 std::unique_ptr<GameSimulation> GameSimulation::restored_state(
     std::span<const std::uint8_t> bytes) const {
     state::Reader a{state::unpack(bytes, 0x47414d01U, assets::crc32(rom_->bytes()))};
-    auto result = std::make_unique<GameSimulation>(*rom_, *symbols_, "LEVEL1_1");
+    auto result = std::make_unique<GameSimulation>(*rom_, *symbols_, "LEVEL1_1",
+        std::span<const std::uint8_t>{}, false, false, execution_policy());
     transfer_host_state(a, *result);
     std::vector<std::uint8_t> objects, map, particles, dust;
     a(objects, map, particles, dust);
@@ -171,8 +172,8 @@ std::unique_ptr<GameSimulation> GameSimulation::restored_state(
     };
     if (!valid_enum(result->flow_state_, GameFlowState::finished)
         || !valid_enum(result->frontend_phase_, FrontendPhase::planet_fade_to_level)
-        || !valid_enum(result->pregame_page_, PregamePage::updates)
-        || !valid_enum(result->experience_, Experience::starfox_ex)
+        || !valid_enum(result->pregame_page_, PregamePage::audio)
+        || !valid_experience_id(static_cast<int>(result->experience_))
         || !valid_enum(result->timing_mode_, TimingMode::original_speed)
         || !valid_enum(result->display_mode_, DisplayMode::fit_screen)
         || !valid_enum(result->renderer_mode_, RendererMode::software)
@@ -194,6 +195,18 @@ std::unique_ptr<GameSimulation> GameSimulation::restored_state(
         || result->bloom_2d_ > 3U || result->model_smoothing_ > 3U
         || result->chromatic_aberration_ > 3U || result->hdr_effect_ > 3U)
         throw std::runtime_error{"Invalid game host state"};
+#if defined(__3DS__)
+    if(result->pregame_page_==PregamePage::audio) {
+        result->pregame_selection_=result->pregame_selection_==2U?6U:result->pregame_selection_==3U?7U:11U;
+        result->pregame_page_=PregamePage::options;
+    }
+    if(result->pregame_page_==PregamePage::options && result->pregame_selection_==18U)result->pregame_selection_=6U;
+#else
+    if(result->pregame_page_==PregamePage::options &&
+        (result->pregame_selection_==6U || result->pregame_selection_==7U)) {
+        result->pregame_page_=PregamePage::audio;result->pregame_selection_-=4U;
+    }
+#endif
     // Older archives may have stopped on the removed Enhanced Shadows row.
     if(result->pregame_page_==PregamePage::three_d && result->pregame_selection_==26U)
         result->pregame_selection_=29U;
@@ -225,6 +238,7 @@ std::unique_ptr<GameSimulation> GameSimulation::restored_state(
     // Output-device selection belongs to the current session, not the saved
     // cartridge timeline. Preserve it without invalidating existing archives.
     result->stereo_output_ = stereo_output_;
+    result->audio_output_options_ = audio_output_options_;
     result->stereo_separation_=stereo_separation_;
     result->stereo_convergence_=stereo_convergence_;
     result->stereo_crosshair_depth_=stereo_crosshair_depth_;
@@ -240,6 +254,7 @@ std::unique_ptr<GameSimulation> GameSimulation::restored_state(
     result->modern_display_resolution_ = modern_display_resolution_;
     result->dynamic_lighting_ = dynamic_lighting_;
     result->modern_available_ = modern_available_;
+    result->starfox2_supported_ = starfox2_supported_;
     result->gpu_renderer_ = gpu_renderer_;
     result->set_renderer_mode(result->renderer_mode_);
     result->set_render_scale(result->render_scale_);
@@ -247,8 +262,11 @@ std::unique_ptr<GameSimulation> GameSimulation::restored_state(
 }
 
 void GameSimulation::swap_state(GameSimulation& other) noexcept {
-#if !defined(WINAPI_FAMILY) || (WINAPI_FAMILY != WINAPI_FAMILY_APP)
+#if !defined(_MSVC_STL_VERSION) && (!defined(WINAPI_FAMILY) || (WINAPI_FAMILY != WINAPI_FAMILY_APP))
+    // MSVC's containers can allocate a sentinel on move, including on desktop.
     static_assert(std::is_nothrow_move_constructible_v<GameSimulation>);
+#endif
+#if !defined(WINAPI_FAMILY) || (WINAPI_FAMILY != WINAPI_FAMILY_APP)
     static_assert(std::is_nothrow_move_assignable_v<GameSimulation>);
 #endif
     if (this == &other) return;

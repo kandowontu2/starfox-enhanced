@@ -14,6 +14,18 @@ beside the NRO. For the packaged folder, that is:
 The application never contains a retail ROM. The optional MSU-1 companion can
 also be copied beside the NRO as `Starfox-MSU1.PAK`.
 
+To enable the optional Star Fox 2 experience, create its separate companion on
+a PC with your own supported Star Fox 2 cartridge dump:
+
+```text
+starfox_asset_builder --starfox2 "Star Fox 2.sfc" Starfox2-Assets.BIN
+```
+
+Copy `Starfox2-Assets.BIN` beside the launched NRO, in the same directory as
+`Starfox-Assets.BIN`, then launch the game and select Star Fox 2 from
+EXPERIENCE. Build this companion on the PC; there is no console file picker.
+Original and EX still use the required `Starfox-Assets.BIN`.
+
 Use full-memory Homebrew Menu (title takeover, holding **R** while launching
 a game), not the Album applet. The supported launch mode is full memory;
 the NRO's file size alone does not describe its runtime memory requirement.
@@ -39,6 +51,7 @@ For current source, the folder layout is:
 switch/StarFoxEnhanced/
   StarFoxEnhanced.nro
   Starfox-Assets.BIN       player-provided, required; made on a PC
+  Starfox2-Assets.BIN      player-provided, optional Star Fox 2 game data
   Starfox-MSU1.PAK         optional music companion
   pregame.cfg             generated settings
   input-bindings.cfg      generated controller bindings

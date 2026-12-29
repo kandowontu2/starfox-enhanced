@@ -65,6 +65,7 @@ ShapeDecoder::ShapeDecoder(const RomImage& rom, const SymbolMap& symbols)
     };
     texture_address_table_ = find_rom("TEXTUREADDRTAB");
     texture_coordinate_table_ = find_rom("TEXTUREXYTAB");
+    sf2_texture_layout_ = find_rom("TEXTUREXY11") != 0U && find_rom("MARK_0") != 0U;
     // Star Fox EX's SHMACS.INC removes the three retail simple-LOD words
     // from ShapeHdr entirely and writes optional debug-name bytes directly
     // after the shadow pointer. Reading those bytes as addresses produces
@@ -614,14 +615,14 @@ std::optional<TextureImage> ShapeDecoder::texture(std::uint16_t descriptor) cons
     }
 
     const auto texture_index = static_cast<std::uint8_t>(descriptor);
-    const auto coordinate_index = static_cast<std::uint8_t>((descriptor >> 8U) & 0x1fU);
+    const auto coordinate_index = static_cast<std::uint8_t>((descriptor >> 8U) & (sf2_texture_layout_ ? 0x3fU : 0x1fU));
     const auto texture_count = static_cast<std::uint32_t>(
         (texture_coordinate_table_ - texture_address_table_) / 3U);
     // Some shapes intentionally index past their static colour table and
     // provide an object-specific table at runtime. Bytes following the static
     // table can coincidentally have bit 14 set; only descriptors valid against
     // both canonical lookup tables are textures.
-    if (coordinate_index >= 9U || texture_index >= texture_count) {
+    if (coordinate_index >= (sf2_texture_layout_ ? 12U : 9U) || texture_index >= texture_count) {
         return std::nullopt;
     }
     const auto address_entry = texture_address_table_
@@ -648,7 +649,9 @@ std::optional<TextureImage> ShapeDecoder::texture(std::uint16_t descriptor) cons
     const auto width = static_cast<std::size_t>(texture.u_mask) + 1U;
     const auto height = static_cast<std::size_t>(texture.v_mask) + 1U;
     texture.texels.reserve(width * height);
-    const auto high_nibble = (descriptor & 0x2000U) != 0U;
+    // SF2's DEFSPR table restarts at slot 128 for the high plane. MOBJ
+    // tests the sign of the low byte and uses all six UV selector bits.
+    const auto high_nibble = (descriptor & (sf2_texture_layout_ ? 0x80U : 0x2000U)) != 0U;
     const auto texture_file_offset = static_cast<std::size_t>(
         ((texture.address >> 16U) & 0x7fU) * 0x8000U
         + (texture.address & 0x7fffU));

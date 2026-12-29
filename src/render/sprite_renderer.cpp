@@ -210,7 +210,7 @@ void SpriteRenderer::draw_objects(
     const HudLayout* hud_layout,
     bool suppress_configurable_hud,
     const simulation::MeterState* meters,
-    SpriteSelection selection) const noexcept {
+    SpriteSelection selection, std::span<std::uint8_t> priority_owner) const noexcept {
     const ScopedLayer artwork_layer{target, PixelLayer::two_d};
     if ((ppu.main_screen & 0x10U) == 0U) return;
     const auto size_selection = static_cast<std::size_t>(
@@ -254,14 +254,14 @@ void SpriteRenderer::draw_objects(
         // always rewrite their packed high-table size bit. Treat the zeroed
         // four-byte record as empty regardless of that stale bit. Otherwise
         // a large tile-zero route dot wraps into a blinking strip at (0, 0).
-        if (ppu.oam[low] == 0U
+        if (!ppu.source_raster_enabled && ppu.oam[low] == 0U
             && ppu.oam[low + 1U] == 0U
             && ppu.oam[low + 2U] == 0U
             && ppu.oam[low + 3U] == 0U) continue;
         // PLANETS hides all unused/blinking route records at (-8,-8). A stale
         // packed large-size bit otherwise wraps the lower half of that object
         // into a short green segment at the top-left corner.
-        if (ppu.oam[low] == 0xf8U && ppu.oam[low + 1U] == 0xf8U) continue;
+        if (!ppu.source_raster_enabled && ppu.oam[low] == 0xf8U && ppu.oam[low + 1U] == 0xf8U) continue;
         auto x = static_cast<std::int32_t>(ppu.oam[low])
             | (static_cast<std::int32_t>(high_bits & 1U) << 8U);
         if (x >= 256) x -= 512;
@@ -395,6 +395,8 @@ void SpriteRenderer::draw_objects(
                     if (pixel == 0U) continue;
                     target.set(screen_x, screen_y, static_cast<std::uint8_t>(
                         128U + palette * 16U + pixel));
+                    if(priority_owner.size()==std::size_t(target.width())*target.height())
+                        priority_owner[std::size_t(screen_y)*target.width()+screen_x]=object_priority;
                 }
             }
         }

@@ -1,5 +1,6 @@
 #include "starfox/render/asteroid_models.hpp"
 #include "starfox/app/runtime_input.hpp"
+#include "starfox/localization/menu_catalog.hpp"
 #include "starfox/render/global_enhancement_options.hpp"
 #include "starfox/app/atomic_file.hpp"
 #include "starfox/app/android_renderer_window.hpp"
@@ -940,6 +941,40 @@ int main(int argc, char** argv) {
                 pregame_test_path, saved_pregame),
             "pre-game settings could not be saved");
     auto loaded_pregame = starfox::app::PregameSettings{};
+    for(unsigned mode=0;mode<3;++mode) {
+        auto settings=saved_pregame;
+        settings.audio_output_options={static_cast<starfox::audio::OutputMode>(mode),37,150,true};
+        require(starfox::app::save_pregame_settings(pregame_test_path,settings)
+            && starfox::app::load_pregame_settings(pregame_test_path,loaded_pregame)
+            && loaded_pregame==settings,"audio output preferences failed round trip");
+    }
+    for(unsigned field=0;field<3;++field) {
+        auto invalid=saved_pregame;
+        if(field==0)invalid.audio_output_options.mode=static_cast<starfox::audio::OutputMode>(3);
+        if(field==1)invalid.audio_output_options.master_volume=101;
+        if(field==2)invalid.audio_output_options.stereo_width=151;
+        require(!starfox::app::save_pregame_settings(pregame_test_path,invalid),"invalid audio preference saved");
+    }
+    for(const auto key:{"AUDIO_OUTPUT_MODE 3","AUDIO_MASTER_VOLUME 101","AUDIO_STEREO_WIDTH 151","AUDIO_NIGHT_MODE 2"}) {
+        require(starfox::app::save_pregame_settings(pregame_test_path,saved_pregame),"audio invalid fixture save failed");
+        std::ofstream corrupt{pregame_test_path,std::ios::app};corrupt<<key<<'\n';corrupt.close();
+        const auto before=loaded_pregame;
+        require(!starfox::app::load_pregame_settings(pregame_test_path,loaded_pregame)
+            && loaded_pregame==before,"invalid audio preference changed live settings");
+    }
+    {
+        require(starfox::app::save_pregame_settings(pregame_test_path,saved_pregame),"audio legacy fixture save failed");
+        std::ifstream current{pregame_test_path};std::string old,line;
+        while(std::getline(current,line))if(!line.starts_with("AUDIO_"))old+=line+'\n';
+        current.close();std::ofstream legacy{pregame_test_path};legacy<<old;legacy.close();
+        require(starfox::app::load_pregame_settings(pregame_test_path,loaded_pregame)
+            && loaded_pregame.audio_output_options==starfox::audio::OutputOptions{},"legacy audio preferences lost defaults");
+    }
+    for(unsigned language=0;language<6;++language)for(const auto key:{"AUDIO","AUDIO OUTPUT","MASTER VOLUME",
+            "STEREO WIDTH","NIGHT MODE","STEREO","MONO","HEADPHONE SURROUND","AUDIO MIX","GAME VOLUME","MUSIC + SFX"}) {
+        const auto text=starfox::localization::menu_translation(key,language);
+        require(language==0 || language==5 ? text.empty() : !text.empty(),"audio menu language coverage differs");
+    }
     for(unsigned backend=0;backend<6;++backend) {
         auto settings=saved_pregame;settings.renderer_backend=backend;
         require(starfox::app::save_pregame_settings(pregame_test_path,settings)

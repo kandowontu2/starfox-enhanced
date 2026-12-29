@@ -75,7 +75,29 @@ void main(uint3 id:SV_DispatchThreadID) {
     float4 base=sceneLayer!=0?float4(0,0,0,0):background.Load(int3(p,0));
     uint sampleBase=(p.y*width+p.x)*samples;
     if(resolveOnly!=0) {
-        float4 color=0;for(uint s=0;s<samples;++s) color+=unpackIndexed(sampleOutput[sampleBase+s].x);
+        // Flash/brightness is applied to each covered sample before averaging.
+        // Uncovered samples stay transparent, including on additive flashes.
+        uint descriptor=0;
+        if(resolveOnly>1) {
+            uint scale=resolveOnly-1;
+            descriptor=palette[256+(p.y/scale)*(width/scale)+p.x/scale];
+        }
+        float4 color=0;
+        for(uint s=0;s<samples;++s) {
+            float4 sampleColor=unpackIndexed(sampleOutput[sampleBase+s].x);
+            if(resolveOnly>1 && sampleColor.a!=0) {
+                int3 channels=int3(sampleColor.rgb*255.0+.5)>>3;
+                if(descriptor&0x40000u) channels=0;
+                if(descriptor&0x8000u) {
+                    int3 fixedColor=int3(descriptor&31u,(descriptor>>5)&31u,(descriptor>>10)&31u);
+                    channels=(descriptor&0x10000u)?channels-fixedColor:channels+fixedColor;
+                    if(descriptor&0x20000u) channels/=2;
+                }
+                channels=clamp(channels,0,31);
+                sampleColor.rgb=(uint3((channels<<3)|(channels>>2))*((descriptor>>19)&15u)/15u)/255.0;
+            }
+            color+=sampleColor;
+        }
         target[p]=color/samples;return;
     }
     float4 colors[8];uint tokens[8];

@@ -1,5 +1,28 @@
 # Third-party notices
 
+## ares GSU core
+
+Star Fox 2's source-built Super FX programs execute through an adapted
+[ares GSU core](https://github.com/ares-emulator/ares), revision
+`620acad1fa87ad7e04abc1994621e21932693064`. The instruction definitions and
+pixel operations are retained in `third_party/ares_gsu`. Star Fox Enhanced
+supplies the cartridge bus, execution limits and standard C++ integer shim.
+No game ROM or audio data is included in this component.
+
+Copyright (c) 2004-2025 ares team, Near et al
+
+Permission to use, copy, modify, and/or distribute this software for any
+purpose with or without fee is hereby granted, provided that the above
+copyright notice and this permission notice appear in all copies.
+
+THE SOFTWARE IS PROVIDED "AS IS" AND THE AUTHOR DISCLAIMS ALL WARRANTIES
+WITH REGARD TO THIS SOFTWARE INCLUDING ALL IMPLIED WARRANTIES OF
+MERCHANTABILITY AND FITNESS. IN NO EVENT SHALL THE AUTHOR BE LIABLE FOR
+ANY SPECIAL, DIRECT, INDIRECT, OR CONSEQUENTIAL DAMAGES OR ANY DAMAGES
+WHATSOEVER RESULTING FROM LOSS OF USE, DATA OR PROFITS, WHETHER IN AN
+ACTION OF CONTRACT, NEGLIGENCE OR OTHER TORTIOUS ACTION, ARISING OUT OF
+OR IN CONNECTION WITH THE USE OR PERFORMANCE OF THIS SOFTWARE.
+
 ## LodePNG
 
 Lossless enhanced-background PNG decoding uses unmodified

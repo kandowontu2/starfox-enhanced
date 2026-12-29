@@ -1,0 +1,44 @@
+{
+  "japanese_menu_records": {
+    "95":"ミッション", "96":"きろく", "97":"テスト", "98":"れんしゅう",
+    "99":"せってい", "100":"ステレオ", "101":"モノラル", "102":"ふつう",
+    "103":"むずかしい", "104":"エキスパ-ト"
+  },
+  "literal_records": [
+    {"symbol":"STRING_LOCKED","source":["#LOCKED"],"de":["#ERF."],"fr":["#VERROU"],"es":["#FIJADO"]},
+    {"symbol":"STRING_TARGET","source":["#TARGET"],"de":["#ZIEL"],"fr":["#CIBLE"],"es":["#BLANCO"]},
+    {"symbol":"STRING_TURN","source":["#TURN"],"de":["#DREH"],"fr":["#VIRE"],"es":["#GIRA"]},
+    {"symbol":"STRING_FORWARD","source":["#FORWARD"],"de":["#VOR"],"fr":["#AVANCE"],"es":["#AVANZA"]},
+    {"symbol":"STRING_LOCKED2","source":["#(LOCKED)"],"de":["#(ERF.)"],"fr":["#(VERROU)"],"es":["#(FIJADO)"]},
+    {"symbol":"STRING_TARGET2","source":["#(TARGET)"],"de":["#(ZIEL)"],"fr":["#(CIBLE)"],"es":["#(BLANCO)"]},
+    {"symbol":"STRING_TURN2","source":["#(TURN)"],"de":["#(DREH)"],"fr":["#(VIRE)"],"es":["#(GIRA)"]},
+    {"symbol":"STRING_FORWARD2","source":["#(FOWARD)"],"de":["#(VOR)"],"fr":["#(AVANCE)"],"es":["#(AVANZA)"]},
+    {"symbol":"NINTENDOMSG","source":["NINTENDO","PRESENTS"],"de":["NINTENDO","ZEIGT"],"fr":["NINTENDO","PRESENTE"],"es":["NINTENDO","PRESENTA"]},
+    {"symbol":"GAMEOVERMSG","source":["  GAME","  OVER"],"de":[" SPIEL","VORBEI"],"fr":["PARTIE"," FINIE"],"es":["FIN DEL","JUEGO"]},
+    {"symbol":"YOUWINMSG","source":["YOU WIN","       "],"de":["GEWONNEN","      "],"fr":["VICTOIRE","      "],"es":["GANASTE","       "]},
+    {"symbol":"YOULOSTMSG","source":["YOU LOST","       "],"de":["VERLOREN","       "],"fr":["PERDU","          "],"es":["PERDISTE","       "]},
+    {"symbol":"TOBECONTINUEDMSG","source":["  TO BE","CONTINUED"],"de":["WEITER","GEHTS"],"fr":["A SUIVRE","        "],"es":["SEGUIRA","         "]},
+    {"symbol":"CORNERIAFELLMSG","source":["CORNERIA","  FELL"],"de":["CORNERIA","FIEL"],"fr":["CORNERIA","PERDUE"],"es":["CORNERIA","CAYO"]}
+  ],
+  "credits": [
+    {"source":"EXECUTING SECURITY CROSS CHECK","de":"SICHERHEITSPRUEFUNG LAEUFT","fr":"VERIFICATION DE SECURITE","es":"VERIFICANDO SEGURIDAD"},
+    {"source":"ACCESS GRANTED","de":"ZUGANG ERLAUBT","fr":"ACCES AUTORISE","es":"ACCESO AUTORIZADO"},
+    {"source":"EXECUTING STAFF ROLL SEQUENCE","de":"MITWIRKENDE WERDEN GELADEN","fr":"CHARGEMENT DU GENERIQUE","es":"CARGANDO CREDITOS"},
+    {"source":"EXECUTIVE PRODUCER","de":"AUSFUEHRENDER PRODUZENT","fr":"PRODUCTION EXECUTIVE","es":"PRODUCTOR EJECUTIVO"},
+    {"source":"PRODUCER","de":"PRODUZENT","fr":"PRODUCTEUR","es":"PRODUCTOR"},
+    {"source":"DIRECTOR","de":"REGIE","fr":"REALISATION","es":"DIRECCION"},
+    {"source":"ASSISTANT DIRECTOR","de":"REGIEASSISTENZ","fr":"ASSISTANT REALISATEUR","es":"ASISTENTE DE DIRECCION"},
+    {"source":"PROGRAMMERS","de":"PROGRAMMIERUNG","fr":"PROGRAMMATION","es":"PROGRAMADORES"},
+    {"source":"ASSISTANT PROGRAMMER","de":"PROGRAMMIERASSISTENZ","fr":"ASSISTANT PROGRAMMEUR","es":"PROGRAMADOR ASISTENTE"},
+    {"source":"PROGRAM ASSIST","de":"PROGRAMMHILFE","fr":"AIDE A LA PROGRAMMATION","es":"APOYO DE PROGRAMACION"},
+    {"source":"3D SYSTEM PROGRAMMERS","de":"3D SYSTEMPROGRAMMIERUNG","fr":"PROGRAMMATION SYSTEME 3D","es":"PROGRAMADORES 3D"},
+    {"source":"GRAPHIC DESIGNER","de":"GRAFIKDESIGN","fr":"CONCEPTION GRAPHIQUE","es":"DISENO GRAFICO"},
+    {"source":"3D SHAPE DESIGNER","de":"3D MODELLDESIGN","fr":"MODELISATION 3D","es":"DISENO DE MODELOS 3D"},
+    {"source":"SOUND PROGRAMMER","de":"AUDIOPROGRAMMIERUNG","fr":"PROGRAMMATION AUDIO","es":"PROGRAMADOR DE SONIDO"},
+    {"source":"MUSIC COMPOSERS","de":"MUSIKKOMPOSITION","fr":"COMPOSITION MUSICALE","es":"COMPOSITORES MUSICALES"},
+    {"source":"3D TOOL PROGRAMMER","de":"3D WERKZEUGPROGRAMMIERUNG","fr":"PROGRAMMATION OUTILS 3D","es":"PROG HERRAMIENTAS 3D"},
+    {"source":"ENGLISH TRANSLATOR","de":"ENGLISCHE UEBERSETZUNG","fr":"TRADUCTION ANGLAISE","es":"TRADUCCION AL INGLES"},
+    {"source":"SPECIAL THANKS TO","de":"BESONDERER DANK AN","fr":"REMERCIEMENTS","es":"AGRADECIMIENTOS"},
+    {"source":"PUSH START","de":"START DRUECKEN","fr":"APPUYEZ SUR START","es":"PULSA START"}
+  ]
+}

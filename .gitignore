@@ -4,6 +4,7 @@
 /upstream-retro-cpu/
 /upstream-snes-spc/
 Starfox-Assets.BIN
+Starfox2-Assets.BIN
 # User-supplied retail cartridge dumps are never redistributed.
 *.sfc
 *.smc

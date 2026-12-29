@@ -5,6 +5,8 @@ The APK contains no cartridge dump or prepared Starfox-Assets.BIN.
 Import your own supported retail .sfc/.smc ROM directly on the headset, or
 generate a BIN with starfox_asset_builder. Extract ZIP files before importing.
 The headset prepares both Original and EX. Do not share your ROM/BIN.
+This VR player does not offer Star Fox 2. Import Starfox-Assets.BIN, not
+Starfox2-Assets.BIN; the SF2 builder option is for the flat game.
 
 Import your ROM or BIN through the first-launch picker. If no picker is available,
 put Starfox.sfc, Starfox.smc or Starfox-Assets.BIN in Download and use Import

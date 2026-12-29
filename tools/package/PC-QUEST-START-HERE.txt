@@ -8,6 +8,8 @@ Extract the whole ZIP into a writable folder. Open Windows/starfox_pc.exe.
 Supply your supported, unmodified retail Star Fox/Starwing ROM as described
 in Windows/README.md. The game builds Starfox-Assets.BIN locally.
 The included starfox_asset_builder.exe can also prepare that BIN for Quest.
+For Star Fox 2 on Windows, select its separate import and experience in the
+flat game. Its companion is Starfox2-Assets.BIN; keep both BIN files separate.
 Do not share your ROM or generated BIN with other players.
 
 QUEST 3
@@ -21,6 +23,8 @@ when asked. If the picker is unavailable, copy Starfox-Assets.BIN manually to:
 Then relaunch. For example:
   adb push Starfox-Assets.BIN /sdcard/Android/data/com.starfox.enhanced.quest/files/Starfox-Assets.BIN
 No PC-only NVIDIA ray-tracing option is provided on Quest.
+The Quest VR player supports Original and EX only; do not import or rename
+Starfox2-Assets.BIN for Quest.
 
 VR SETUP AND RESET
 PREVIEW: OFF/ON appears on the main, 2D and 3D setup pages (default Off).

@@ -13,6 +13,7 @@
 #include <cmath>
 #include <cstddef>
 #include <functional>
+#include <limits>
 #include <numeric>
 #include <optional>
 #include <unordered_map>
@@ -42,6 +43,31 @@ struct TexturePoint {
     double u{};
     double v{};
 };
+
+// MPLANCLP uses a Q15 normal in camera space and a signed world distance.
+// Keep the positive side. Clipping UVs at the same t avoids texture jumps.
+template<class Point>
+void clip_model_plane(std::vector<Point>& points,SoftwareRenderer::ClipPlane plane,
+    std::vector<TexturePoint>* uv=nullptr) {
+    const auto distance=[&](const Point& p) {
+        return p.x*plane[0]+p.y*plane[1]+p.z*plane[2]-32768.*plane[3];
+    };
+    if(std::all_of(points.begin(),points.end(),[&](const Point& p){return distance(p)>=0;}))return;
+    std::vector<Point> out;
+    std::vector<TexturePoint> tex;
+    for(std::size_t i=0;i<points.size();++i) {
+        auto j=(i+1)%points.size();
+        const auto& a=points[i];const auto& b=points[j];
+        const double da=distance(a),db=distance(b);
+        if(da>=0){out.push_back(a);if(uv)tex.push_back((*uv)[i]);}
+        if((da<0)==(db<0) || (points.size()==2 && i==1) || da==0 || db==0)continue;
+        const double t=da/(da-db);
+        out.push_back({std::lerp(a.x,b.x,t),std::lerp(a.y,b.y,t),std::lerp(a.z,b.z,t)});
+        if(uv)tex.push_back({std::lerp((*uv)[i].u,(*uv)[j].u,t),std::lerp((*uv)[i].v,(*uv)[j].v,t)});
+    }
+    points.swap(out);
+    if(uv)uv->swap(tex);
+}
 
 struct RasterVertex {
     ScreenPoint point{};
@@ -751,6 +777,7 @@ void fill_source_textured_polygon(
     std::int32_t texture_scroll_y,
     std::uint8_t colour_index_base,
     bool winding_independent,
+    bool perspective,
     SurfaceBuffer* surfaces,
     const SurfaceSample& surface) {
     if (polygon.size() < 3U) return;
@@ -901,17 +928,8 @@ void fill_source_textured_polygon(
             span_right_u = next_left_u;
             span_right_v = next_left_v;
         }
-        if (x2 >= x1) {
-            const auto span = x2 - x1;
-            const auto reciprocal = span == 0 ? std::int16_t{}
-                : static_cast<std::int16_t>(
-                    span == 1 ? 32'767 : 32'768 / span);
-            const auto u_increment = starfox::simulation::multiply_q15(
-                starfox::simulation::subtract16(span_right_u, span_u), reciprocal);
-            const auto v_increment = starfox::simulation::multiply_q15(
-                starfox::simulation::subtract16(span_right_v, span_v), reciprocal);
-            auto u = span_u;
-            auto v = span_v;
+        const auto emit_span=[&](int x1,int x2,std::int16_t u,std::int16_t v,
+                                 std::int16_t u_increment,std::int16_t v_increment) {
             auto* commands=target.command_buffer();
             if(commands && target.draw_scale()==1) {
                 RasterCommand command;
@@ -943,6 +961,41 @@ void fill_source_textured_polygon(
                 u = starfox::simulation::add16(u, u_increment);
                 v = starfox::simulation::add16(v, v_increment);
             }
+        };
+        if(perspective && x2>=x1) {
+            // The clipped polygon carries u/z, v/z and 1/z. Recover UV at
+            // both edges and subdivide only when reciprocal depth changes.
+            const auto edge=[&](const Tracer& tracer) {
+                const auto& b=polygon[tracer.vertex];
+                const auto& a=polygon[(tracer.vertex+polygon.size()-tracer.direction)%polygon.size()];
+                const double t=std::clamp((y+.5-a.point.y)/(b.point.y-a.point.y),0.,1.);
+                return interpolate_at(a,b,t);
+            };
+            auto a=edge(left),b=edge(right);
+            if(a.point.x>b.point.x)std::swap(a,b);
+            const auto sample=[&](int x) {
+                const auto t=std::clamp((x+.5-a.point.x)/std::max(1e-9,b.point.x-a.point.x),0.,1.);
+                const auto p=interpolate_at(a,b,t);
+                return TexturePoint{256.*p.texture.u/p.point.z,256.*p.texture.v/p.point.z};
+            };
+            const int step=std::abs(a.point.z-b.point.z)<1e-8 ? x2-x1+1 : 8;
+            for(int x=x1;x<=x2;x+=step) {
+                const int last=std::min(x2,x+step-1);
+                const auto start=sample(x),end=sample(last);
+                const auto q=[](double v){return simulation::wrap16(std::lround(v));};
+                const auto divisor=std::max(1,last-x);
+                emit_span(x,last,q(start.u),q(start.v),q((end.u-start.u)/divisor),q((end.v-start.v)/divisor));
+            }
+        } else if (x2 >= x1) {
+            const auto span = x2 - x1;
+            const auto reciprocal = span == 0 ? std::int16_t{}
+                : static_cast<std::int16_t>(
+                    span == 1 ? 32'767 : 32'768 / span);
+            const auto u_increment = starfox::simulation::multiply_q15(
+                starfox::simulation::subtract16(span_right_u, span_u), reciprocal);
+            const auto v_increment = starfox::simulation::multiply_q15(
+                starfox::simulation::subtract16(span_right_v, span_v), reciprocal);
+            emit_span(x1,x2,span_u,span_v,u_increment,v_increment);
         }
         left.x = advance_x(left.x, left.x_increment);
         left.u = next_left_u;
@@ -1108,15 +1161,20 @@ void draw_simple_scaled_sprite(
     const RenderPose& pose,
     double focal_length,
     std::uint8_t colour_index_base) {
-    if (pose.z < 128.0 || pose.simple_sprite_world_size <= 0) return;
-    auto dimension = static_cast<int>(std::trunc(
-        static_cast<double>(pose.simple_sprite_world_size) * focal_length / pose.z));
-    dimension = std::clamp(dimension, 0, 240);
+    if (!valid_simple_sprite_depth(pose) || pose.simple_sprite_world_size <= 0
+        || !std::isfinite(focal_length) || focal_length<=0. || focal_length>4096.) return;
+    for(double value:{pose.x,pose.y,pose.vanish_x,pose.vanish_y})if(!std::isfinite(value))return;
+    // Clamp before converting: a positive near depth may otherwise overflow
+    // int even though the source sprite extent is limited to 240 pixels.
+    const auto dimension=static_cast<int>(std::clamp(std::trunc(
+        static_cast<double>(pose.simple_sprite_world_size)*focal_length/pose.z),0.,240.));
     if (dimension == 0) return;
-    const auto centre_x = static_cast<int>(std::lround(pose.vanish_x))
-        + static_cast<int>(std::trunc(pose.x * focal_length / pose.z));
-    const auto centre_y = static_cast<int>(std::lround(pose.vanish_y))
-        + static_cast<int>(std::trunc(pose.y * focal_length / pose.z));
+    const auto cx=std::round(pose.vanish_x)+std::trunc(pose.x*focal_length/pose.z);
+    const auto cy=std::round(pose.vanish_y)+std::trunc(pose.y*focal_length/pose.z);
+    if(!std::isfinite(cx) || !std::isfinite(cy) || cx<-dimension || cy<-dimension
+        || cx>double(target.width())+dimension || cy>double(target.height())+dimension
+        || cx>std::numeric_limits<int>::max()-240. || cy>std::numeric_limits<int>::max()-240.)return;
+    const auto centre_x=static_cast<int>(cx),centre_y=static_cast<int>(cy);
     const auto left = centre_x - dimension / 2;
     const auto top = centre_y - dimension / 2;
     const auto source_width = static_cast<int>(texture.u_mask) + 1;
@@ -1124,8 +1182,8 @@ void draw_simple_scaled_sprite(
     auto first_x = 0;
     auto last_x = dimension;
     if (pose.effect_clip_right > pose.effect_clip_left) {
-        first_x = std::max<int>(first_x, pose.effect_clip_left - left);
-        last_x = std::min<int>(last_x, pose.effect_clip_right - left);
+        first_x=static_cast<int>(std::clamp<std::int64_t>(std::int64_t(pose.effect_clip_left)-left,0,dimension));
+        last_x=static_cast<int>(std::clamp<std::int64_t>(std::int64_t(pose.effect_clip_right)-left,0,dimension));
     }
     if (first_x >= last_x) return;
     if(auto* commands=target.command_buffer()) {
@@ -1330,6 +1388,15 @@ PreparedShapePrimitives SoftwareRenderer::prepare_primitives(
     draw_impl(shape,pose,unused,false,nullptr,nullptr,nullptr,false,&result);
     return result;
 }
+void SoftwareRenderer::draw_clipped(const assets::Shape& shape,const RenderPose& pose,Framebuffer& frame,
+    SurfaceBuffer* surfaces,ClipPlane plane) const {
+    draw_impl(shape,pose,frame,false,surfaces,nullptr,nullptr,false,nullptr,plane);
+}
+void SoftwareRenderer::collect_clipped_casters(const assets::Shape& shape,const RenderPose& pose,
+    shadows::Scene& scene,ClipPlane plane) const {
+    Framebuffer unused{1,1};
+    draw_impl(shape,pose,unused,false,nullptr,&scene,nullptr,true,nullptr,plane);
+}
 void SoftwareRenderer::draw_impl(
     const assets::Shape& shape,
     const RenderPose& pose,
@@ -1337,7 +1404,7 @@ void SoftwareRenderer::draw_impl(
     bool clear_target,
     SurfaceBuffer* surfaces, shadows::Scene* shadow_scene,
     RenderDiagnostics* axis_diagnostics,bool shadow_only,
-    PreparedShapePrimitives* primitives) const {
+    PreparedShapePrimitives* primitives,ClipPlane plane) const {
     if (axis_diagnostics) *axis_diagnostics = {};
     if(!primitives && !shadow_only && !target.command_buffer() && settings_.render_scale>1) target.enable_dither_pairs(true);
     // Everything this renderer emits is the Super FX layer, whatever draw
@@ -1375,7 +1442,9 @@ void SoftwareRenderer::draw_impl(
             shape, pose.simple_sprite_colour, pose.colour_frame);
         if (texture != nullptr) {
             if(primitives) {
-                if(pose.z>=128 && pose.simple_sprite_world_size>0) {
+                if(valid_simple_sprite_depth(pose) && pose.simple_sprite_world_size>0
+                    && std::isfinite(settings_.focal_length) && settings_.focal_length>0.
+                    && settings_.focal_length<=4096.) {
                     const auto dimension=std::clamp(std::trunc(
                         double(pose.simple_sprite_world_size)*settings_.focal_length/pose.z),0.,240.);
                     if(dimension>0) {
@@ -1470,7 +1539,15 @@ void SoftwareRenderer::draw_impl(
                 if (b < transformed_vertices.size() && c < transformed_vertices.size()) {
                     auto triangle=material_triangle;
                     triangle.a=point(first);triangle.b=point(b);triangle.c=point(c);
-                    shadow_scene->add(triangle);
+                    if(plane==ClipPlane{})shadow_scene->add(triangle);
+                    else {
+                        std::vector<shadows::Vec3> poly{triangle.a,triangle.b,triangle.c};
+                        clip_model_plane(poly,plane);
+                        for(std::size_t j=2;j<poly.size();++j) {
+                            triangle.a=poly[0];triangle.b=poly[j-1];triangle.c=poly[j];
+                            shadow_scene->add(triangle);
+                        }
+                    }
                 }
             }
         }
@@ -1761,9 +1838,24 @@ void SoftwareRenderer::draw_impl(
                 / static_cast<double>(camera_polygon.size()));
         }
 
+        std::vector<TexturePoint> clipped_uv;
         if (any_behind && material.texture != nullptr) {
-            // MOBJ.MC explicitly declines to 3D-clip texture maps.
-            continue;
+            if (!settings_.clip_textured_faces || camera_polygon.size()<3) continue;
+            // SF2 M3DCLIPTEXTUREMAP. Traverse the same edges in the same
+            // order as clip_near_polygon, carrying the UV at each crossing.
+            const auto& uv=material.texture->coordinates;
+            for(std::size_t i=0;i<camera_polygon.size();++i) {
+                const auto j=(i+1)%camera_polygon.size();
+                const double z=camera_polygon[i].z, next=camera_polygon[j].z;
+                const auto& a=uv[i%uv.size()];
+                const auto& b=uv[j%uv.size()];
+                if(z>=0)clipped_uv.push_back({double(a.u),double(a.v)});
+                if((z>=0)!=(next>=0)) {
+                    const auto t=z/(z-next);
+                    clipped_uv.push_back({std::lerp(double(a.u),double(b.u),t),
+                                          std::lerp(double(a.v),double(b.v),t)});
+                }
+            }
         }
 
         if (camera_polygon.size() == 2U) {
@@ -1778,6 +1870,18 @@ void SoftwareRenderer::draw_impl(
             if (camera_polygon.size() < 3U) continue;
         }
 
+        if(plane!=ClipPlane{}) {
+            const auto minimum=camera_polygon.size()==2?2U:3U;
+            if(material.texture && clipped_uv.empty()) {
+                const auto& uv=material.texture->coordinates;
+                for(std::size_t i=0;i<camera_polygon.size();++i) {
+                    const auto& coord=uv[i%uv.size()];
+                    clipped_uv.push_back({double(coord.u),double(coord.v)});
+                }
+            }
+            clip_model_plane(camera_polygon,plane,material.texture?&clipped_uv:nullptr);
+            if(camera_polygon.size()<minimum)continue;
+        }
         std::vector<ScreenPoint> polygon;
         polygon.reserve(camera_polygon.size());
         for (const auto& point : camera_polygon) {
@@ -1833,7 +1937,8 @@ void SoftwareRenderer::draw_impl(
                 ShapePrimitiveVertex vertex;vertex.camera={point.x,point.y,point.z};
                 if(material.texture) {
                     const auto uv=material.texture->coordinates[index%material.texture->coordinates.size()];
-                    vertex.uv={double(uv.u)+pose.texture_scroll_x,double(uv.v)+pose.texture_scroll_y};
+                    const auto coord=clipped_uv.empty()?TexturePoint{double(uv.u),double(uv.v)}:clipped_uv[index];
+                    vertex.uv={coord.u+pose.texture_scroll_x,coord.v+pose.texture_scroll_y};
                 }
                 primitive.vertices.push_back(vertex);
             }
@@ -1847,10 +1952,16 @@ void SoftwareRenderer::draw_impl(
             if (material.texture != nullptr) {
                 const auto& coordinate = material.texture->coordinates[
                     index % material.texture->coordinates.size()];
-                texture = {static_cast<double>(coordinate.u),
-                    static_cast<double>(coordinate.v)};
+                texture = clipped_uv.empty()?TexturePoint{double(coordinate.u),double(coordinate.v)}:clipped_uv[index];
             }
             raster_polygon.push_back({polygon[index], texture});
+        }
+        const bool perspective=material.texture && settings_.clip_textured_faces &&
+            !raster_word_exact && std::any_of(polygon.begin(),polygon.end(),
+                [&](const auto& p){return p.z!=polygon.front().z;});
+        if(perspective)for(auto& v:raster_polygon) {
+            const double q=1./(v.point.z>0.?v.point.z:1.);
+            v.texture.u*=q;v.texture.v*=q;v.point.z=q;
         }
         raster_polygon = clip_screen_polygon(
             std::move(raster_polygon), target, raster_word_exact);
@@ -1866,8 +1977,8 @@ void SoftwareRenderer::draw_impl(
         } else {
             fill_source_textured_polygon(target, raster_polygon,
                 *material.texture, pose.texture_scroll_x, pose.texture_scroll_y,
-                settings_.colour_index_base, settings_.render_scale > 1U,
-                surfaces, surface);
+                settings_.colour_index_base, settings_.render_scale > 1U || settings_.clip_textured_faces,
+                perspective, surfaces, surface);
         }
     }
 }

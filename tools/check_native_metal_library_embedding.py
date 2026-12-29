@@ -114,7 +114,7 @@ def main():
             raise RuntimeError('Actual application archive CRC failure')
         for name in archive.namelist():
             path = PurePosixPath(name)
-            if path.is_absolute() or '..' in path.parts or path.suffix.lower() in ('.sfc', '.smc', '.p12', '.keystore') or path.name.lower() == 'starfox-assets.bin':
+            if path.is_absolute() or '..' in path.parts or path.suffix.lower() in ('.sfc', '.smc', '.p12', '.keystore') or path.name.lower() in ('starfox-assets.bin', 'starfox2-assets.bin'):
                 raise RuntimeError('Unsafe or private input in native test application')
     report = {'Scope': 'Actual application read-only native library/source embedding; no Metal/GPU/game/performance acceptance',
               'Sdk': args.sdk, 'Architectures': architectures, 'AllFourActualLibrariesEmbedded': True,

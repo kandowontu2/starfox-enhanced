@@ -3,3 +3,6 @@
 	url = https://github.com/Sunlitspace542/ultrastarfox.git
 	# The DOS assembler writes its outputs into the checkout.
 	ignore = untracked
+[submodule "upstream-ultrastarfox2"]
+	path = upstream-ultrastarfox2
+	url = https://github.com/Sunlitspace542/ultrastarfox2.git

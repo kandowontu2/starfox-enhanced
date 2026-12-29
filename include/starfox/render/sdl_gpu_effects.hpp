@@ -6,6 +6,13 @@ class SdlGpuEffects {
 public:
     SdlGpuEffects();
     ~SdlGpuEffects();
+    // Compile on a cold device without submitting a frame or replacing live state.
+    void prewarm_pipeline(void* device) noexcept;
+    // Cold loading only: execute/finish resident effects into owned storage,
+    // retaining allocations without readback/capture or temporal history.
+    // Existing frame storage is left alone; failures remain retryable.
+    bool prewarm_resident(const GpuCompositeOutput&,const Framebuffer&,
+        const GpuEffectSettings&) noexcept;
     // Same-device, already-submitted queue consumers only. Cycled CPU staging
     // can encode ahead with bounded fence retirement; readback/destruction wait.
     void set_ordered_queue_reuse(bool enabled) noexcept {ordered_queue_reuse_=enabled;}

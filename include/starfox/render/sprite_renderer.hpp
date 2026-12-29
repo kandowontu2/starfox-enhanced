@@ -59,7 +59,10 @@ public:
         const HudLayout* hud_layout = nullptr,
         bool suppress_configurable_hud = false,
         const simulation::MeterState* meters = nullptr,
-        SpriteSelection selection = SpriteSelection::all) const noexcept;
+        SpriteSelection selection = SpriteSelection::all,
+        // Optional native logical-pixel metadata for the winning OAM sprite.
+        // This preserves OAM-index priority before BG priority is considered.
+        std::span<std::uint8_t> priority_owner = {}) const noexcept;
     void draw_meters(
         const simulation::MeterState& meters,
         Framebuffer& target,

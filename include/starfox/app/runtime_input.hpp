@@ -1,6 +1,7 @@
 #pragma once
 
 #include "starfox/input/input_latch.hpp"
+#include "starfox/audio/output_options.hpp"
 #include "starfox/input/buttons.hpp"
 #include "starfox/render/hud_layout.hpp"
 #include "starfox/app/touch_overlay.hpp"
@@ -244,6 +245,7 @@ struct PregameSettings {
     bool explosion_models{}; // Optional key EXPLOSION_MODELS; 3D EXPLOSIONS.
     // Optional key MODERN_DISPLAY_RESOLUTION; RENDER UPSCALE's DISPLAY step.
     bool modern_display_resolution{};
+    audio::OutputOptions audio_output_options{};
 
     [[nodiscard]] bool operator==(const PregameSettings&) const = default;
 };

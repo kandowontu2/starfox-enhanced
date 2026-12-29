@@ -10,6 +10,12 @@ void PcmOutput::close() noexcept {
     stream_=nullptr;active_=false;
     if(initialized_) SDL_QuitSubSystem(SDL_INIT_AUDIO);
     initialized_=false;
+    processor_.reset();processed_.clear();
+}
+bool PcmOutput::clear() {
+    if(!stream_) {status_="PCM playback is not open";return false;}
+    if(!SDL_ClearAudioStream(stream_)) {status_=SDL_GetError();return false;}
+    processor_.reset();processed_.clear();return true;
 }
 bool PcmOutput::open() {
     close();
@@ -25,12 +31,12 @@ bool PcmOutput::set_active(bool active) {
     if(!stream_) {status_="PCM playback is not open";return false;}
     if(active==active_) return true;
     if(!active) {
-        if(!SDL_PauseAudioStreamDevice(stream_) || !SDL_ClearAudioStream(stream_)) {status_=SDL_GetError();return false;}
+        if(!SDL_PauseAudioStreamDevice(stream_) || !clear()) {status_=SDL_GetError();return false;}
         active_=false;return true;
     }
     constexpr auto frames=audio::Spc700Audio::sample_rate*app::realtime_audio_startup_ms/1000U;
     const std::array<int16_t,frames*2> silence{};
-    if(!SDL_ClearAudioStream(stream_) || !SDL_PutAudioStreamData(stream_,silence.data(),int(sizeof(silence)))
+    if(!clear() || !SDL_PutAudioStreamData(stream_,silence.data(),int(sizeof(silence)))
         || !SDL_ResumeAudioStreamDevice(stream_)) {status_=SDL_GetError();return false;}
     active_=true;return true;
 }
@@ -38,7 +44,12 @@ bool PcmOutput::push(std::span<const int16_t> samples) {
     constexpr auto frames=audio::Spc700Audio::sample_rate*app::realtime_audio_limit_ms/1000U;
     if(!stream_ || samples.size()%2 || samples.size()>frames*2U) {status_="Invalid PCM playback packet";return false;}
     if(!active_) return true;
-    if(!app::queue_realtime_audio(stream_,samples,frames)) {status_=SDL_GetError();return false;}
+    const auto queued=SDL_GetAudioStreamQueued(stream_);
+    if(queued<0) {status_=SDL_GetError();return false;}
+    if(std::uint64_t(queued)+samples.size_bytes()>std::uint64_t(frames)*2U*sizeof(int16_t)
+        && !clear())return false;
+    processor_.process(samples,processed_);
+    if(!app::queue_realtime_audio(stream_,processed_,frames)) {status_=SDL_GetError();return false;}
     return true;
 }
 int PcmOutput::queued_bytes() const noexcept {return stream_?SDL_GetAudioStreamQueued(stream_):0;}

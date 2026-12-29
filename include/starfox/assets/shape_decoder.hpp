@@ -50,6 +50,7 @@ private:
     DiffuseShadeTables diffuse_shade_tables_{};
     bool has_diffuse_shade_tables_{};
     bool has_lod_pointers_{true};
+    bool sf2_texture_layout_{};
 };
 
 } // namespace starfox::assets

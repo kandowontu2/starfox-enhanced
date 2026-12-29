@@ -1,4 +1,5 @@
 #include "../src/simulation/owned_65816_step.hpp"
+#include "../src/simulation/translated_65816.hpp"
 
 #include <array>
 #include <chrono>
@@ -243,6 +244,176 @@ void sequence(Machine& generic, Machine& owned, std::uint64_t* trace = nullptr) 
     for (unsigned index = 0; index < 256U; ++index) step(generic, owned, trace);
 }
 
+template<std::uint8_t Opcode,unsigned Width>
+void translated_opcode_case(Machine& generic,Machine& owned) {
+    constexpr unsigned mode=((Width&0x20U)?0U:1U)+((Width&0x10U)?0U:2U);
+    // Also change the fetched opcode: translated_step must execute that byte
+    // exactly once, without another fetch or duplicate debug trace entry.
+    for(const auto actual:{Opcode,std::uint8_t(Opcode^0xffU)})
+    for(unsigned status:{0U,1U,4U,0xc3U})
+    for(unsigned ip:{0x7000U,0xffffU,0x17000U})
+    for(unsigned direct:{0U,0x1201U}) {
+        for(auto* machine:{&generic,&owned}) {
+            machine->reset(mode,status,ip);
+            machine->cpu.cpu_state.regs.d.u16=std::uint16_t(direct);
+            machine->instruction(actual);
+        }
+        generic.cpu.SingleStep();
+        require(starfox::simulation::detail::translated_step<Opcode,Width>(owned.cpu),
+            "matching translated native mode rejected");
+        equal(generic,owned);
+    }
+}
+
+template<unsigned Width>
+void translated_width_cases(Machine& generic,Machine& owned) {
+    // Representative loads, stores, flags, arithmetic, branch, stack and
+    // width/emulation changes. All use nonuniform bus timings and IO logging.
+    translated_opcode_case<0xea,Width>(generic,owned);
+    translated_opcode_case<0xa9,Width>(generic,owned);
+    translated_opcode_case<0xa2,Width>(generic,owned);
+    translated_opcode_case<0xb5,Width>(generic,owned);
+    translated_opcode_case<0xbd,Width>(generic,owned);
+    translated_opcode_case<0xb7,Width>(generic,owned);
+    translated_opcode_case<0x95,Width>(generic,owned);
+    translated_opcode_case<0x9d,Width>(generic,owned);
+    translated_opcode_case<0x8d,Width>(generic,owned);
+    translated_opcode_case<0x18,Width>(generic,owned);
+    translated_opcode_case<0x69,Width>(generic,owned);
+    translated_opcode_case<0xe8,Width>(generic,owned);
+    translated_opcode_case<0xd0,Width>(generic,owned);
+    translated_opcode_case<0x48,Width>(generic,owned);
+    translated_opcode_case<0x68,Width>(generic,owned);
+    translated_opcode_case<0xc2,Width>(generic,owned);
+    translated_opcode_case<0xe2,Width>(generic,owned);
+    translated_opcode_case<0xfb,Width>(generic,owned);
+}
+
+template<unsigned Width>
+void translated_interrupt_cases(Machine& generic,Machine& owned) {
+    constexpr unsigned mode=((Width&0x20U)?0U:1U)+((Width&0x10U)?0U:2U);
+    for(unsigned pending=0;pending<8;++pending)for(bool enabled:{false,true})
+    for(std::uint8_t opcode:{0xea,0x58,0x78}) {
+        for(auto* machine:{&generic,&owned}) {
+            machine->reset(mode,enabled?0U:4U,0x17000U);
+            machine->instruction(opcode);
+            machine->cpu.cpu_state.pending_interrupts.store(pending);
+        }
+        const bool deliverable=pending+owned.cpu.cpu_state.interrupts>=3U;
+        const auto before=state(owned);
+        const auto before_trace=owned.cpu.tracing.addrs;
+        const bool executed=starfox::simulation::detail::translated_step<
+            0xea,Width,(Width<<8)|0x58U,(Width<<8)|0x78U>(owned.cpu);
+        require(executed==!deliverable,"translated interrupt delivery guard differs");
+        if(!executed)require(before==state(owned) && before_trace==owned.cpu.tracing.addrs
+            && owned.accesses.empty(),"interrupt-deferred translation fetched or changed state");
+        generic.cpu.SingleStep();
+        if(!executed)starfox::simulation::detail::step_owned_65816(owned.cpu);
+        equal(generic,owned);
+        // CLI may make an already pending IRQ deliverable. Delivery belongs
+        // to the next instruction boundary, rather than the CLI itself.
+        if(opcode==0x58 && pending==2 && !enabled) {
+            require(!starfox::simulation::detail::translated_step<0xea,Width>(owned.cpu),
+                "translated CLI failed to defer the newly deliverable IRQ");
+            step(generic,owned);
+        }
+    }
+}
+
+void native_policy_cases(Machine& generic,Machine& owned) {
+    using starfox::simulation::ExecutionPolicy;
+    for(unsigned pending:{2U,4U}) {
+        for(auto* machine:{&generic,&owned}) {
+            machine->reset(0,0,0x17000);machine->instruction(0x1a);
+            machine->cpu.cpu_state.pending_interrupts.store(pending);
+        }
+        require(!starfox::simulation::detail::translated_step<0xea,0x30>(owned.cpu,nullptr,nullptr,
+            ExecutionPolicy::NativeOnly) && owned.accesses.empty(),"native policy fetched before accepted interrupt");
+        generic.cpu.SingleStep();
+        require(starfox::simulation::detail::service_owned_65816_interrupt(owned.cpu),"native IRQ helper rejected accepted interrupt");
+        equal(generic,owned);
+        require(owned.cpu.num_emulated_instructions==0,"native IRQ helper executed an opcode");
+    }
+    owned.reset(0,0x41,0x7000);owned.instruction(0x1a);
+    std::uint64_t mismatches{};std::uint32_t first=UINT32_MAX;bool rejected=false;
+    try {
+        (void)starfox::simulation::detail::translated_step<0xea,0x30>(owned.cpu,&mismatches,&first,
+            ExecutionPolicy::NativeOnly);
+    } catch(const std::runtime_error&) {rejected=true;}
+    require(rejected && mismatches==1 && first==0x27000 && owned.accesses.size()==1 &&
+        owned.accesses.front()==Access{0x27000,0x1a,false} && owned.cpu.a()==3 &&
+        owned.cpu.program_address()==0x27000 && owned.cpu.num_emulated_instructions==0,
+        "native mismatch dispatched or fetched more than once");
+}
+
+void translated_cases(Machine& generic,Machine& owned) {
+    for(unsigned ip:{0x7000U,0xffffU}) {
+        for(auto* machine:{&generic,&owned}) {
+            machine->reset(4,0xc3,ip);
+            machine->memory[ip]=0x18;machine->memory[(ip+1)&65535]=0xfb;
+        }
+        generic.cpu.SingleStep();generic.cpu.SingleStep();
+        starfox::simulation::detail::bootstrap_native_65816(owned.cpu);
+        equal(generic,owned);
+    }
+    {
+        std::uint64_t mismatches=0;std::uint32_t first=UINT32_MAX;
+        for(std::uint8_t opcode:{0xa9,0xea}) {
+            for(auto* machine:{&generic,&owned}) {machine->reset(0,0,0x7000);machine->instruction(opcode);}
+            generic.cpu.SingleStep();
+            require(starfox::simulation::detail::translated_step<0xea,0x30>(owned.cpu,&mismatches,&first),
+                "diagnosed translation was rejected");
+            equal(generic,owned);
+            require(mismatches==1 && first==0x27000,"translated opcode mismatch was hidden or counted twice");
+        }
+    }
+    translated_width_cases<0x00>(generic,owned);
+    translated_width_cases<0x10>(generic,owned);
+    translated_width_cases<0x20>(generic,owned);
+    translated_width_cases<0x30>(generic,owned);
+    translated_interrupt_cases<0x00>(generic,owned);
+    translated_interrupt_cases<0x10>(generic,owned);
+    translated_interrupt_cases<0x20>(generic,owned);
+    translated_interrupt_cases<0x30>(generic,owned);
+    // One address can hold different opcodes in each game. Exercise both
+    // a change of width and a second instruction at the same width.
+    for(unsigned mode=0;mode<4;++mode)for(std::uint8_t op:{0xc2,0xa9,0x85}) {
+        for(auto* machine:{&generic,&owned}) {
+            machine->reset(mode,0x41,0x7000);
+            machine->instruction(op);
+        }
+        generic.cpu.SingleStep();
+        require(starfox::simulation::detail::translated_step<
+            0xc2,0x20,0x00c2,0x10c2,0x30c2,0x20a9,0x00a9,0x10a9,0x30a9>(owned.cpu),
+            "shared-address native variant rejected");
+        equal(generic,owned);
+    }
+    for(unsigned rejection=0;rejection<6;++rejection) {
+        for(auto* machine:{&generic,&owned}) {
+            machine->reset(rejection==0?3U:rejection==1?4U:0U,rejection==3?0U:4U,0x17000U);
+            machine->instruction(0xea);
+            if(rejection==2) {
+                machine->cpu.mode_native_6502=true;
+                machine->cpu.OnUpdateMode();
+            }
+            if(rejection==3 || rejection==4)
+                machine->cpu.cpu_state.pending_interrupts.store(rejection==3?2U:4U);
+            if(rejection==5) {
+                machine->cpu.AddBreakpoint(machine->cpu.program_address(),
+                    [machine](EmulatedCpu*) { ++machine->breakpoint_calls; });
+                machine->cpu.has_breakpoints=false;
+            }
+        }
+        const auto before=state(owned);
+        const auto before_trace=owned.cpu.tracing.addrs;
+        require(!starfox::simulation::detail::translated_step<0xea,0x30>(owned.cpu),
+            "translated guard did not defer to normal step");
+        require(before==state(owned) && before_trace==owned.cpu.tracing.addrs && owned.accesses.empty(),
+            "rejected translated step changed state or fetched an opcode");
+        step(generic,owned);
+    }
+}
+
 void cpu_workloads() {
     // Indexed 16-bit RAM reads, arithmetic, RAM writes, flag/loop updates and
     // branches. Not the previous NOP-only dispatch microbenchmark.
@@ -341,6 +512,9 @@ int main(int argc, char** argv) {
         std::cout << "Independent CPU state/bus trace digest " << std::hex << trace << std::dec << '\n';
         std::cout << "Owned 65C816 step: " << opcodes << " opcode fixtures, "
             << interrupts << " interrupt fixtures, breakpoint fallback and mode sequence PASS\n";
+        translated_cases(*generic,*owned);
+        native_policy_cases(*generic,*owned);
+        std::cout << "Translated 65C816 templates: native widths, mutable opcodes, guards and bus parity PASS\n";
         if (argc == 2 && std::string{argv[1]} == "--benchmark") benchmark();
         return EXIT_SUCCESS;
     } catch (const std::exception& error) {

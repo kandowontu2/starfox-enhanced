@@ -219,6 +219,18 @@ inline constexpr MenuText menu_text[] = {
     {"SHATTER", {U"\u7834\u7247", U"SPLITTER", U"\u00c9CLATS", U"FRAGMENTOS"}},
     {"MELT", {U"\u6eb6\u89e3", U"SCHMELZEN", U"FONTE", U"DERRETIR"}},
     {"RIPPLE WARP", {U"\u6ce2\u7d0b\u5909\u5f62", U"WELLENVERZERRUNG", U"ONDULATIONS", U"ONDULACI\u00d3N"}},
+    {"AUDIO", {U"\u97f3\u58f0", U"AUDIO", U"AUDIO", U"AUDIO"}},
+    {"AUDIO OUTPUT", {U"\u97f3\u58f0\u51fa\u529b", U"AUDIOAUSGABE", U"SORTIE AUDIO", U"SALIDA DE AUDIO"}},
+    {"MASTER VOLUME", {U"\u5168\u4f53\u306e\u97f3\u91cf", U"GESAMTLAUTST\u00c4RKE", U"VOLUME G\u00c9N\u00c9RAL", U"VOLUMEN GENERAL"}},
+    {"STEREO WIDTH", {U"\u30b9\u30c6\u30ec\u30aa\u306e\u5e83\u304c\u308a", U"STEREOBREITE", U"LARGEUR ST\u00c9R\u00c9O", U"AMPLITUD EST\u00c9REO"}},
+    {"NIGHT MODE", {U"\u30ca\u30a4\u30c8\u30e2\u30fc\u30c9", U"NACHTMODUS", U"MODE NUIT", U"MODO NOCTURNO"}},
+    {"STEREO", {U"\u30b9\u30c6\u30ec\u30aa", U"STEREO", U"ST\u00c9R\u00c9O", U"EST\u00c9REO"}},
+    {"MONO", {U"\u30e2\u30ce\u30e9\u30eb", U"MONO", U"MONO", U"MONO"}},
+    {"HEADPHONE SURROUND", {U"\u30d8\u30c3\u30c9\u30db\u30f3\u30b5\u30e9\u30a6\u30f3\u30c9", U"KOPFH\u00d6RER-SURROUND", U"SURROUND CASQUE", U"SURROUND AURICULARES"}},
+    {"AUDIO MIX", {U"\u97f3\u58f0\u30df\u30c3\u30af\u30b9", U"AUDIOMIX", U"MIXAGE AUDIO", U"MEZCLA DE AUDIO"}},
+    {"GAME VOLUME", {U"\u30b2\u30fc\u30e0\u306e\u97f3\u91cf", U"SPIELLAUTST\u00c4RKE", U"VOLUME DU JEU", U"VOLUMEN DEL JUEGO"}},
+    {"MUSIC + SFX", {U"\u97f3\u697d\u3068\u52b9\u679c\u97f3", U"MUSIK + EFFEKTE", U"MUSIQUE + EFFETS", U"M\u00daSICA + EFECTOS"}},
+    {"Only For SF1", {U"SF1\u306e\u307f", U"Nur fuer SF1", U"SF1 uniquement", U"Solo para SF1"}},
 };
 inline std::u32string_view menu_translation(std::string_view text, unsigned language) {
     if (language == 0 || language > 4) return {};

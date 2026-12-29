@@ -1,7 +1,7 @@
 # Star Fox Enhanced
 
 A native C++/SDL3 port of [UltraStarFox](https://github.com/Sunlitspace542/ultrastarfox),
-with **Original Star Fox** and **Star Fox EX** experiences, high-frame-rate
+with **Original Star Fox**, **Star Fox EX**, and **Star Fox 2**, high-frame-rate
 presentation, widescreen support, and optional visual enhancements using Codex AI (5.6 Sol, 6 Astra, 6 Sol).
 
 # THIS PROJECT WAS PORTED AND CODED BY AI/CODEX
@@ -10,8 +10,8 @@ presentation, widescreen support, and optional visual enhancements using Codex A
 Codex and AI tools used for programming, testing, documentation and some visual
 assets.
 
-**[Download 0.0.8.8.3](https://github.com/kandowontu2/starfox-enhanced/releases/tag/v0.0.8.8.3)** ·
-[Changelog](https://github.com/kandowontu2/starfox-enhanced/blob/main/docs/RELEASE-0.0.8.8.3.md) ·
+**[Download the latest release](https://github.com/kandowontu2/starfox-enhanced/releases/latest)** ·
+[What's new in 0.9.0](docs/RELEASE-0.9.0.md) ·
 [Settings and controls](https://github.com/kandowontu2/starfox-enhanced/blob/main/docs/SETTINGS-AND-CONTROLS.md) ·
 [Build guide](https://github.com/kandowontu2/starfox-enhanced/blob/main/docs/BUILDING.md) ·
 [Report a bug](https://github.com/kandowontu2/starfox-enhanced/issues)
@@ -39,7 +39,12 @@ For devices needing prepared assets, the release includes a standalone Windows
 mobile users can also select a ROM directly. The Windows builder is a separate
 download; the game can import your ROM without it.
 
-Windows x64 DLSS/DLSS 4.5 support is an optional separate add-on in 0.0.8.8.3.
+Starting with [0.9.0](https://github.com/kandowontu2/starfox-enhanced/releases/tag/v0.9.0), you can also play **Star Fox 2**
+using a user-generated `Starfox2-Assets.BIN`. Setup asks for Star Fox first,
+then optionally Star Fox 2.
+See [SF2 setup, controls and validation limits](docs/STARFOX2.md).
+
+Windows x64 DLSS/DLSS 4.5 support is an optional separate add-on.
 Extract its `dlss` folder beside `starfox_pc.exe`; both menu options
 share that one download. See [installation instructions](tools/package/DLSS-ADDON.txt).
 The game runs normally without it. Game updates preserve an installed add-on.
@@ -53,7 +58,9 @@ The game runs normally without it. Game updates preserve an installed add-on.
 
 A 512-byte copier header is accepted. Known revisions are checksum-verified
 and canonicalized before the source-built patches are applied. Hacks, betas,
-competition cartridges, Star Fox 2 and unknown revisions are not supported.
+competition cartridges and unknown revisions are not supported. Star Fox 2
+uses its own supported retail inputs and separate companion in development
+builds; it cannot be used to build the Original/EX companion.
 
 ## Platforms
 
@@ -165,6 +172,8 @@ settings/saves are copied there on first launch when available.
 | File | Purpose |
 |---|---|
 | `Starfox-Assets.BIN` | Locally reconstructed runtime assets |
+| `Starfox2-Assets.BIN` | Separate Star Fox 2 runtime assets |
+| `starfox2-save.bin` | Star Fox 2 cartridge battery save |
 | `starfox-ex.srm` | EX cartridge SRAM |
 | `pregame.cfg` | Game and graphics preferences |
 | `input-bindings.cfg` | Keyboard and controller mappings |

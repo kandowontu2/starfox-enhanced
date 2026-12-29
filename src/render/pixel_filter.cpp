@@ -321,7 +321,8 @@ void apply_two_d_filter(
     std::vector<std::uint8_t>& rgba,
     PixelFilterScratch& scratch,
     RowWorkers& workers,
-    bool highlight) {
+    bool highlight,
+    bool use_rgba_source) {
     if (filter == TwoDFilter::off) return;
     if (!framebuffer.layer_tags_enabled()) return;
 
@@ -375,7 +376,10 @@ void apply_two_d_filter(
             const auto index = static_cast<std::size_t>(y) * width + x;
             const auto entry = std::min<std::size_t>(
                 framebuffer.get(x, y), palette.size() - 1U);
-            scratch.source[index] = pack_opaque(palette[entry]);
+            if (use_rgba_source) {
+                const auto pixel = (static_cast<std::size_t>(y * scale) * stored_width + x * scale) * 4U;
+                scratch.source[index] = pack_opaque({rgba[pixel], rgba[pixel+1], rgba[pixel+2], rgba[pixel+3]});
+            } else scratch.source[index] = pack_opaque(palette[entry]);
             row_has_art = true;
         }
         if (row_has_art) {

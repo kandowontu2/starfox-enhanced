@@ -57,8 +57,10 @@ struct GpuComposite::Impl {
     std::array<std::vector<Uint8>,5> packedInputs;bool packedInputsValid{},packedInputsTags{};
     std::vector<std::pair<Uint32,Uint32>> dirtySpans;
     std::array<Uint32,256> cachedPalette{};
+    std::vector<Uint32> cachedModelColourMath;
     Uint32 cachedUniformValue{},cachedUniformBytes{},lastCpuUploadBytes{},lastPaletteUploadBytes{};
     bool cachedUniformValid{},cachedPackedValid{},cachedPaletteValid{};
+    bool cachedModelColourMathValid{};
     struct CpuInputs {
         Uint32 width{},height{},scale{},logicalWidth{};
         bool uniform{},striped{};
@@ -144,7 +146,7 @@ struct GpuComposite::Impl {
         if(buffers[i] && capacities[i]>=bytes) return;
         if(buffers[i]) SDL_ReleaseGPUBuffer(device,buffers[i]);
         buffers[i]=nullptr;
-        if(i==1) cachedPaletteValid=false;
+        if(i==1) cachedPaletteValid=cachedModelColourMathValid=false;
         SDL_GPUBufferCreateInfo info{SDL_GPU_BUFFERUSAGE_COMPUTE_STORAGE_READ
             |((i>=2 && i<=3) || i>=5?SDL_GPU_BUFFERUSAGE_COMPUTE_STORAGE_WRITE:0U),bytes,0};
         buffers[i]=SDL_CreateGPUBuffer(device,&info);checked(buffers[i]);capacities[i]=bytes;
@@ -159,7 +161,8 @@ struct GpuComposite::Impl {
     void compose(const GpuRasterOutput& source,Uint32 sourceScale,const Framebuffer* cpu,
         std::span<const Uint8> foreground,const LayerCompositeSettings& settings,std::span<const Rgba8> palette,
         const GpuRasterOutput* late,const GpuCompositeBackground* background,std::span<const Uint8> afterLate,bool worldOnly,
-        std::array<std::uint32_t,4> mapping,std::array<float,2> jitter,const Impl* cpuOwner=nullptr) {
+        std::array<std::uint32_t,4> mapping,std::array<float,2> jitter,
+        std::span<const std::uint32_t> modelColourMath={},const Impl* cpuOwner=nullptr) {
         const bool profile=std::getenv("STARFOX_TRACE_GPU_PASS_COST_ALL")!=nullptr;
         const auto begin=profile?std::chrono::steady_clock::now():std::chrono::steady_clock::time_point{};
         if(ordered_queue_reuse) {
@@ -193,6 +196,16 @@ struct GpuComposite::Impl {
             || (!afterLate.empty() && afterLate.size()!=count) || !sourceScale
             || !source.width || !source.height || sourceReferenceWidth%sourceScale || sourceReferenceHeight%sourceScale)
             throw std::runtime_error("Invalid GPU composition inputs");
+        // The shader maps output pixels back to logical CPU cells before
+        // indexing the descriptor. World passes can be resized and jittered
+        // without changing this screen-space grid.
+        if(!modelColourMath.empty() && (cpuOwner || !cpuScale
+            || cpuWidth%cpuScale || cpuHeight%cpuScale
+            || modelColourMath.size()!=std::size_t(cpuWidth/cpuScale)*(cpuHeight/cpuScale)
+            || source.msaa_color || (late && late->msaa_color)
+            || (background && background->raster.msaa_color)))
+            throw std::runtime_error("Unsupported SF2 model colour-math composition");
+        const Uint32 modelColourMathBytes=Uint32(modelColourMath.size()*sizeof(Uint32));
         if(late && (late->device!=device || !late->pixels || !late->width || !late->height
             || (!custom && (late->width!=cpuWidth || late->height!=cpuHeight)) || late->pixels==buffers[2]
             || late->pixels==buffers[3])) throw std::runtime_error("Invalid late GPU overlay");
@@ -220,10 +233,11 @@ struct GpuComposite::Impl {
             rgba=SDL_CreateGPUTexture(device,&info);checked(rgba);width=info.width;height=info.height;
         }
         bool uniform=false,striped=false,gpuUniform=false,gpuStriped=false;
-        Uint32 uniformValue=0,stripeValue=0,cpuUploadBytes=0,paletteOffset=0;
+        Uint32 uniformValue=0,stripeValue=0,cpuUploadBytes=0,paletteOffset=0,modelColourMathOffset=0;
         std::array<std::pair<Uint32,Uint32>,2> stripes{};
         std::array<Uint32,256> paletteWords{};
         bool paletteChanged=false;
+        bool modelColourMathChanged=false;
         dirtySpans.clear();
         if(cpuOwner) {
             const auto& input=cpuOwner->cpuInputs;
@@ -232,6 +246,7 @@ struct GpuComposite::Impl {
             // The next ordinary compose cannot reuse this owner's older host
             // upload cache after a shared-input submission.
             cachedUniformValid=cachedPackedValid=cachedPaletteValid=packedInputsValid=false;
+            cachedModelColourMathValid=false;
         } else {
             const auto same_mask=[](std::span<const Uint8> mask,bool expected) {
                 return mask.empty()? !expected : std::all_of(mask.begin(),mask.end(),
@@ -359,15 +374,19 @@ struct GpuComposite::Impl {
                 dirtySpans.clear();dirtySpans.emplace_back(0,Uint32(count));
             }
             for(const auto& [start,end]:dirtySpans) cpuUploadBytes+=(end-start)*4;
-            buffer(0,(gpuUniform || gpuStriped)?4U:bytes);buffer(1,1024);
+            buffer(0,(gpuUniform || gpuStriped)?4U:bytes);buffer(1,1024+modelColourMathBytes);
             for(unsigned i=0;i<paletteWords.size();++i) {
                 const auto c=palette[std::min<std::size_t>(i,palette.size()-1)];
                 paletteWords[i]=c.r|(Uint32(c.g)<<8)|(Uint32(c.b)<<16)|(Uint32(c.a)<<24);
             }
             paletteChanged=!cachedPaletteValid || paletteWords!=cachedPalette;
+            modelColourMathChanged=!modelColourMath.empty() && (!cachedModelColourMathValid
+                || modelColourMath.size()!=cachedModelColourMath.size()
+                || !std::equal(modelColourMath.begin(),modelColourMath.end(),cachedModelColourMath.begin()));
             paletteOffset=dirtySpans.empty()?0U:bytes;
-            if(cpuUploadBytes || paletteChanged)
-                transfer(upload,uploadSize,paletteOffset+(paletteChanged?1024U:0U),SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD);
+            modelColourMathOffset=paletteOffset+(paletteChanged?1024U:0U);
+            if(cpuUploadBytes || paletteChanged || modelColourMathChanged)
+                transfer(upload,uploadSize,modelColourMathOffset+(modelColourMathChanged?modelColourMathBytes:0U),SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD);
         }
         buffer(2,outputBytes);
         buffer(3,outputBytes*4);buffer(4,16);buffer(5,8);
@@ -398,7 +417,8 @@ struct GpuComposite::Impl {
             std::cerr<<"gpu-cpu-upload: pixels="<<count<<" meaningful="<<meaningful
                 <<" ink="<<ink<<" coverage="<<covered<<" min="<<least
                 <<" max="<<greatest<<" bytes="<<cpuUploadBytes<<'\n';
-            std::cerr<<"gpu-palette-upload: bytes="<<(paletteChanged?1024U:0U)<<'\n';
+            std::cerr<<"gpu-palette-upload: bytes="<<((paletteChanged?1024U:0U)
+                +(modelColourMathChanged?modelColourMathBytes:0U))<<'\n';
             if(gpuStriped) std::cerr<<"gpu-cpu-stripes: "<<stripes[0].first<<'-'<<stripes[0].second
                 <<' '<<stripes[1].first<<'-'<<stripes[1].second<<" value="<<stripeValue<<'\n';
             if(!gpuUniform && cpuUploadBytes && ink) {
@@ -411,17 +431,19 @@ struct GpuComposite::Impl {
                 std::cerr<<"gpu-cpu-content-bounds: "<<minX<<','<<minY<<".."<<maxX<<','<<maxY<<'\n';
             }
         }
-        if(cpuUploadBytes || paletteChanged) {
+        if(cpuUploadBytes || paletteChanged || modelColourMathChanged) {
             auto* mapped=static_cast<Uint8*>(SDL_MapGPUTransferBuffer(device,upload,true));checked(mapped);
             for(const auto& [start,end]:dirtySpans)
                 std::memcpy(mapped+std::size_t(start)*4,packed.data()+start,std::size_t(end-start)*4);
             if(paletteChanged)
                 std::memcpy(mapped+paletteOffset,paletteWords.data(),1024);
+            if(modelColourMathChanged)
+                std::memcpy(mapped+modelColourMathOffset,modelColourMath.data(),modelColourMathBytes);
             SDL_UnmapGPUTransferBuffer(device,upload);
         }
         const auto prepared=profile?std::chrono::steady_clock::now():begin;
         command=SDL_AcquireGPUCommandBuffer(device);checked(command);
-        if(cpuUploadBytes || paletteChanged) {
+        if(cpuUploadBytes || paletteChanged || modelColourMathChanged) {
             auto* copy=SDL_BeginGPUCopyPass(command);checked(copy);
             for(const auto& [start,end]:dirtySpans) {
                 SDL_GPUTransferBufferLocation from{upload,start*4};
@@ -432,6 +454,11 @@ struct GpuComposite::Impl {
                 SDL_GPUTransferBufferLocation paletteFrom{upload,paletteOffset};
                 SDL_GPUBufferRegion paletteTo{buffers[1],0,1024};
                 SDL_UploadToGPUBuffer(copy,&paletteFrom,&paletteTo,false);
+            }
+            if(modelColourMathChanged) {
+                SDL_GPUTransferBufferLocation from{upload,modelColourMathOffset};
+                SDL_GPUBufferRegion to{buffers[1],1024,modelColourMathBytes};
+                SDL_UploadToGPUBuffer(copy,&from,&to,false);
             }
             SDL_EndGPUCopyPass(copy);
         }
@@ -448,7 +475,7 @@ struct GpuComposite::Impl {
             gpuUniform?1:0,starfox::bit_cast<Sint32>(uniformValue),gpuStriped?1:0,
             starfox::bit_cast<Sint32>(stripeValue),Sint32(stripes[0].first),Sint32(stripes[0].second),
             Sint32(stripes[1].first),Sint32(stripes[1].second),source.msaa_color?1:0,
-            late && late->msaa_color?1:0,background && background->raster.msaa_color?1:0,0};
+            late && late->msaa_color?1:0,background && background->raster.msaa_color?1:0,modelColourMath.empty()?0:1};
         SDL_GPUStorageTextureReadWriteBinding texture{};texture.texture=rgba;
         SDL_GPUStorageBufferReadWriteBinding outputs[5]{};outputs[0].buffer=buffers[2];outputs[1].buffer=buffers[3];outputs[2].buffer=buffers[5];outputs[3].buffer=buffers[6];outputs[4].buffer=buffers[7];
         SDL_GPUBuffer* inputs[]{cpuOwner?cpuOwner->buffers[0]:buffers[0],static_cast<SDL_GPUBuffer*>(source.pixels),
@@ -479,13 +506,16 @@ struct GpuComposite::Impl {
         }
         if(paletteChanged) {cachedPalette=paletteWords;cachedPaletteValid=true;}
         if(!cpuOwner) {
+            if(modelColourMathChanged)cachedModelColourMath.assign(modelColourMath.begin(),modelColourMath.end());
+            else if(modelColourMath.empty())cachedModelColourMath.clear();
+            cachedModelColourMathValid=true;
             cachedPackedValid=!(gpuUniform || gpuStriped);cachedUniformValid=uniform;
             cachedUniformValue=uniformValue;cachedUniformBytes=bytes;
             cpuInputs={cpuWidth,cpuHeight,cpuScale,logicalWidth,gpuUniform,gpuStriped,uniformValue,stripeValue,stripes};
             ownsCpuInputs=true;
         }
         lastCpuUploadBytes=cpuUploadBytes;
-        lastPaletteUploadBytes=paletteChanged?1024U:0U;
+        lastPaletteUploadBytes=(paletteChanged?1024U:0U)+(modelColourMathChanged?modelColourMathBytes:0U);
         if(profile) {
             const auto done=std::chrono::steady_clock::now();
             const auto us=[](auto a,auto b){return std::chrono::duration_cast<std::chrono::microseconds>(b-a).count();};
@@ -554,6 +584,51 @@ struct GpuComposite::Impl {std::string status{"GPU composition unavailable on th
 #endif
 GpuComposite::GpuComposite():impl_(std::make_unique<Impl>()) {}
 GpuComposite::~GpuComposite()=default;
+void GpuComposite::prewarm_pipeline(void* device) noexcept {
+#if defined(STARFOX_SDL_GPU_EFFECTS)
+    if(!device || (impl_ && impl_->device))return;
+    try {
+        auto cold=std::make_unique<Impl>();
+        cold->initialize(static_cast<SDL_GPUDevice*>(device));
+        impl_=std::move(cold);
+    } catch(...) {
+        // Leave normal first use free to retry or select its fallback.
+    }
+#else
+    (void)device;
+#endif
+}
+GpuCompositeOutput GpuComposite::prewarm_resident(const GpuRasterOutput& source,std::uint32_t scale,
+    const Framebuffer& frame,const LayerCompositeSettings& settings,std::span<const Rgba8> palette) noexcept {
+#if defined(STARFOX_SDL_GPU_EFFECTS)
+    if(!source.device || !source.pixels || (impl_ && impl_->device
+        && (impl_->device!=source.device || impl_->rgba || impl_->valid)))return {};
+    try {
+        if(!impl_)impl_=std::make_unique<Impl>();
+        if(!impl_->device)impl_->initialize(static_cast<SDL_GPUDevice*>(source.device));
+        // SF2 can add a logical-pixel colour descriptor to the same upload
+        // as the packed layer and palette. Prime the complete transfer size
+        // so the first HUD blend doesn't replace the warmed staging buffer.
+        // MSAA resolves colour math upstream and cannot accept it here.
+        std::vector<std::uint32_t> neutral;
+        if(!source.msaa_color)
+            neutral.assign(std::size_t(frame.width())*frame.height(),15U<<19);
+        impl_->compose(source,scale,&frame,frame.write_coverage(),settings,palette,
+            nullptr,nullptr,{},false,{},{},neutral);
+        impl_->finish();
+        const auto warmed=output();
+        // Synthetic storage is visible only to the caller's loading pass.
+        // Ordinary composition still compares all cached CPU inputs.
+        impl_->valid=false;impl_->ownsCpuInputs=false;
+        return warmed;
+    } catch(...) {
+        // Optional loading work must leave normal first use free to retry.
+        impl_.reset();return {};
+    }
+#else
+    (void)source;(void)scale;(void)frame;(void)settings;(void)palette;return {};
+#endif
+}
 void GpuComposite::release_device() noexcept {impl_.reset();}
 const std::string& GpuComposite::status() const {static const std::string empty{"GPU composition released"};return impl_?impl_->status:empty;}
 GpuCompositeOutput GpuComposite::output() const {
@@ -580,19 +655,21 @@ std::size_t GpuComposite::last_palette_upload_bytes() const noexcept {
 bool GpuComposite::compose(const GpuRasterOutput& source,std::uint32_t scale,const Framebuffer& cpu,
     std::span<const std::uint8_t> foreground,const LayerCompositeSettings& settings,std::span<const Rgba8> palette,
     const GpuRasterOutput* late,const GpuCompositeBackground* background,std::span<const std::uint8_t> afterLate,bool worldOnly,
-    std::array<std::uint32_t,4> mapping,std::array<float,2> jitter) {
+    std::array<std::uint32_t,4> mapping,std::array<float,2> jitter,
+    std::span<const std::uint32_t> modelColourMath) {
 #if defined(STARFOX_SDL_GPU_EFFECTS)
     if(!source.device || !source.pixels) return false;
     if(!impl_ || impl_->device!=source.device) impl_=std::make_unique<Impl>();
     try {if(!impl_->device) impl_->initialize(static_cast<SDL_GPUDevice*>(source.device));
         impl_->ordered_queue_reuse=ordered_queue_reuse_;
-        impl_->compose(source,scale,&cpu,foreground,settings,palette,late,background,afterLate,worldOnly,mapping,jitter);return true;}
+        impl_->compose(source,scale,&cpu,foreground,settings,palette,late,background,afterLate,worldOnly,mapping,jitter,modelColourMath);return true;}
     catch(const std::exception& e) {if(impl_->command) {SDL_CancelGPUCommandBuffer(impl_->command);impl_->command=nullptr;}
         impl_->valid=false;impl_->cachedUniformValid=impl_->cachedPackedValid=impl_->cachedPaletteValid=false;
         impl_->packedInputsValid=false;
+        impl_->cachedModelColourMathValid=false;
         impl_->status=e.what();return false;}
 #else
-    (void)source;(void)scale;(void)cpu;(void)foreground;(void)settings;(void)palette;(void)late;(void)background;(void)afterLate;(void)worldOnly;(void)mapping;return false;
+    (void)source;(void)scale;(void)cpu;(void)foreground;(void)settings;(void)palette;(void)late;(void)background;(void)afterLate;(void)worldOnly;(void)mapping;(void)jitter;(void)modelColourMath;return false;
 #endif
 }
 bool GpuComposite::compose_with_cpu_inputs(const GpuComposite& owner,const GpuRasterOutput& source,
@@ -605,12 +682,13 @@ bool GpuComposite::compose_with_cpu_inputs(const GpuComposite& owner,const GpuRa
     try {
         if(!impl_->device) impl_->initialize(static_cast<SDL_GPUDevice*>(source.device));
         impl_->ordered_queue_reuse=ordered_queue_reuse_;
-        impl_->compose(source,scale,nullptr,{},settings,{},late,background,{},worldOnly,mapping,jitter,owner.impl_.get());
+        impl_->compose(source,scale,nullptr,{},settings,{},late,background,{},worldOnly,mapping,jitter,{},owner.impl_.get());
         return true;
     } catch(const std::exception& e) {
         if(impl_->command) {SDL_CancelGPUCommandBuffer(impl_->command);impl_->command=nullptr;}
         impl_->valid=false;impl_->ownsCpuInputs=false;
         impl_->cachedUniformValid=impl_->cachedPackedValid=impl_->cachedPaletteValid=false;
+        impl_->cachedModelColourMathValid=false;
         impl_->status=e.what();return false;
     }
 #else

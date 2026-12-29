@@ -12,6 +12,18 @@ prepared on a PC or an unmodified supported Star Fox/Starwing ROM. The selected
 file is copied into the app sandbox before it is validated. The resulting
 runtime bundle is stored privately in the app sandbox.
 
+Builds with Star Fox 2 support offer a second import after Original/EX setup.
+Choose `Starfox2-Assets.BIN` or an unmodified supported Star Fox 2 retail ROM
+for that prompt. The two games use separate companions; keep
+`Starfox-Assets.BIN` for Original/EX. Canceling the optional SF2 prompt returns
+to the menu. Activate the unavailable Star Fox 2 experience to retry using
+the touch or controller menu controls.
+
+For File Sharing on builds with SF2 support, place `Starfox2-Assets.BIN` at
+the top level of the same Documents folder as `Starfox-Assets.BIN`, then
+relaunch. The app validates the copied file before installing it privately.
+The [PC asset builder](../mobile/ASSET_BUILDER.md) can prepare both companions.
+
 The published 0.0.6.7 IPA predates the native iOS picker and reports that the
 SDL file-dialog operation is unsupported. For that package, add
 `Starfox-Assets.BIN` to the app's Documents folder using iTunes File Sharing:
