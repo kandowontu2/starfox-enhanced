@@ -69,7 +69,8 @@ jobs:
   native-diagnostics:
     name: New Nintendo 3DS-family native checks and test package
     runs-on: ubuntu-24.04
-    timeout-minutes: 20
+    # Build and test the host core, then cross-compile it again for ARM.
+    timeout-minutes: 90
     env:
       # Official devkitPro/devkitARM image, pinned rather than floating latest.
       CTR_IMAGE: devkitpro/devkitarm@sha256:116afba8df8453961de2936ffab20dd441edf4d682856c1ec8b0e53d7ed0bbf5

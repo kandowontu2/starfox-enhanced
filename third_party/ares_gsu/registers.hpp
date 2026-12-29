@@ -13,8 +13,8 @@ struct Register {
 
   auto operator++() { return assign(data + 1); }
   auto operator--() { return assign(data - 1); }
-  auto operator++(s32) { u32 r = data; assign(data + 1); return r; }
-  auto operator--(s32) { u32 r = data; assign(data - 1); return r; }
+  auto operator++(int) { u32 r = data; assign(data + 1); return r; }
+  auto operator--(int) { u32 r = data; assign(data - 1); return r; }
   auto operator   = (u32 i) { return assign(i); }
   auto operator  |= (u32 i) { return assign(data | i); }
   auto operator  ^= (u32 i) { return assign(data ^ i); }
