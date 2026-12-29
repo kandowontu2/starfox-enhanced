@@ -20,7 +20,8 @@ if [[ -f $archive ]] && verified "$archive"; then exit 0; fi
 # Retry the fixed-version official endpoints, not an unpinned current archive.
 pending="$archive.verified-download"
 trap 'rm -f -- "$pending"' EXIT
-for endpoint in "https://zlib.net/zlib-$version.tar.gz" "https://zlib.net/fossils/zlib-$version.tar.gz"; do
+for endpoint in "https://github.com/madler/zlib/releases/download/v$version/zlib-$version.tar.gz" \
+                "https://zlib.net/zlib-$version.tar.gz" "https://zlib.net/fossils/zlib-$version.tar.gz"; do
     for attempt in 1 2 3; do
         if curl --fail --location --silent --show-error --connect-timeout 20 --max-time 120 \
             "$endpoint" --output "$pending" && verified "$pending"; then
