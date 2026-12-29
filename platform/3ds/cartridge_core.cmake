@@ -45,6 +45,7 @@ set(cartridge_sources
     src/simulation/map_vm.cpp src/simulation/object_pool.cpp src/simulation/state_container.cpp
     src/simulation/state_files.cpp src/simulation/particle_system.cpp src/simulation/path_vm.cpp
     src/simulation/prng.cpp src/simulation/strategy_scheduler.cpp src/simulation/wdc65816.cpp
+    src/simulation/superfx.cpp
     src/timing/fixed_step.cpp src/vr/game_scene.cpp src/vr/source_pose_interpolation.cpp)
 list(TRANSFORM cartridge_sources PREPEND "${cartridge_root}/")
 add_library(starfox_3ds_cartridge_core STATIC ${cartridge_sources}
