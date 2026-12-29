@@ -371,8 +371,10 @@ elseif(STARFOX_3DS_BUILD_HOST_TESTS)
         add_executable(starfox_3ds_game_hud_check ../../tools/check_3ds_game_hud.cpp)
         target_link_libraries(starfox_3ds_game_hud_check PRIVATE starfox_3ds_cartridge_core)
         add_test(NAME starfox_3ds_game_hud_status COMMAND starfox_3ds_game_hud_check)
-        add_executable(starfox_3ds_direct_audio_check ../../tests/direct_audio_tests.cpp)
-        target_link_libraries(starfox_3ds_direct_audio_check PRIVATE starfox_3ds_cartridge_core)
+        # The host audio comparison exercises the desktop worker as its reference.
+        add_executable(starfox_3ds_direct_audio_check ../../tests/direct_audio_tests.cpp
+            ../../src/audio/parallel_stem_executor.cpp)
+        target_link_libraries(starfox_3ds_direct_audio_check PRIVATE starfox_3ds_cartridge_core Threads::Threads)
         add_executable(starfox_spc_stems_tests ../../tests/spc_stems_tests.cpp)
         target_link_libraries(starfox_spc_stems_tests PRIVATE starfox_3ds_cartridge_core)
         add_test(NAME starfox_spc_stems_tests COMMAND starfox_spc_stems_tests)
