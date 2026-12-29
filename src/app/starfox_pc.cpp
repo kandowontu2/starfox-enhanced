@@ -8676,7 +8676,7 @@ bool run_starfox2_game(Window& window, const starfox::app::InputBindings& bindin
             if(std::string_view(warm)=="0" || std::string_view(warm)=="1"
                 || std::string_view(warm)=="2" || std::string_view(warm)=="3" || std::string_view(warm)=="4")
                 warm_mode=submit_models?unsigned(warm[0]-'0'):0U;
-    std::chrono::nanoseconds source_time{};
+    std::chrono::nanoseconds source_time{},source_tick_start{};
     std::uint32_t source_slices{};
     // Run the same deterministic flight fixture as the cartridge tests,
     // skipping presentation only during the requested headless pre-roll.
@@ -8855,6 +8855,7 @@ bool run_starfox2_game(Window& window, const starfox::app::InputBindings& bindin
             const auto held = with_swapped_face_buttons(static_cast<ButtonMask>(sampled & ~suppressed_launch_buttons), swap_buttons);
             auto next = flight_input.is_open()?advance_flight():
                 session.advance(held, with_swapped_face_buttons(bindings.sample_player(pads, 1), swap_buttons));
+            source_tick_start=source_time;
             source_time+=next.duration;
             const auto& source_scene=session.scene_frame();
             if(!source_scene.valid || source_scene.generation!=captured_job) {
@@ -8972,6 +8973,11 @@ bool run_starfox2_game(Window& window, const starfox::app::InputBindings& bindin
             frame_options.scroll_generation=source_scene.generation;
             frame_options.scroll_epoch=state.scene_revision;
             frame_options.scroll_alpha=pose_alpha;
+            if(presentation_fps>20 && !test_unpaced && mode==1) {
+                frame_options.scroll_tick=std::chrono::duration<double>(source_tick_start).count();
+                frame_options.scroll_sample=std::chrono::duration<double>(source_time).count()+
+                    std::chrono::duration<double>(pose_time-deadline).count()*speed;
+            }
             frame_options.game_over=mode==3;
             frame_options.credits=credits;
             if(separate_charge)frame_options.charge_source=&source_scene;
@@ -9002,7 +9008,8 @@ bool run_starfox2_game(Window& window, const starfox::app::InputBindings& bindin
         auto palette=starfox::render::decode_bgr555_palette(session.ppu_state().cgram);
         // GPU model poses vary between source ticks, but the cartridge planes
         // and native overlay coverage remain fixed for the same source slice.
-        const bool reuse=resident_models && pose_alpha>=1. && frame_options.colour_windows.empty()
+        const bool reuse=resident_models && pose_alpha>=1. && frame_options.scroll_tick<0 &&
+            frame_options.colour_windows.empty()
             && frame_options.source_colour_windows.empty() && resident_slice==source_slices &&
             compositor.indexed_frame().width()==canvas_width &&
             compositor.indexed_frame().draw_scale()==render_scale;

@@ -110,6 +110,9 @@ struct Starfox2FrameOptions {
     // The resident compositor accepts native-pixel colour descriptors
     // (no temporal reconstruction or multisampled model colour).
     bool blend_model_under_hud{};
+    // Source tick and display sample on the same simulation clock (seconds).
+    // Negative tick keeps explicit pose-alpha sampling for offline callers.
+    double scroll_tick{-1.},scroll_sample{};
 };
 
 // Caches the existing tile/sprite passes and resolves the source's native

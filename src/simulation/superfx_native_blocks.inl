@@ -49084,6 +49084,66 @@ case 0x01c96a:
     if(count>=budget || pipeline_address!=0x01c96a || !native_step<0x01>()) return count;
     ++count;
     return count;
+case 0x01c96b:
+    // native-successors primary=0x3d:0x01c96b variants=0x3d:0x01c96b
+    if(count>=budget || pipeline_address!=0x01c96b || !native_step<0x3d>()) return count;
+    ++count;
+    return count;
+case 0x01c96c:
+    // native-successors primary=0xa0:0x01c96c variants=0xa0:0x01c96c
+    if(count>=budget || pipeline_address!=0x01c96c || !native_step<0xa0>()) return count;
+    ++count;
+    return count;
+case 0x01c96e:
+    // native-successors primary=0x3e:0x01c96e variants=0x3e:0x01c96e
+    if(count>=budget || pipeline_address!=0x01c96e || !native_step<0x3e>()) return count;
+    ++count;
+    return count;
+case 0x01c96f:
+    // native-successors primary=0x73:0x01c96f variants=0x73:0x01c96f
+    if(count>=budget || pipeline_address!=0x01c96f || !native_step<0x73>()) return count;
+    ++count;
+    return count;
+case 0x01c970:
+    // native-successors primary=0x09:0x01c970 variants=0x09:0x01c970
+    if(count>=budget || pipeline_address!=0x01c970 || !native_step<0x09>()) return count;
+    ++count;
+    return count;
+case 0x01c972:
+    // native-successors primary=0x01:0x01c972 variants=0x01:0x01c972
+    if(count>=budget || pipeline_address!=0x01c972 || !native_step<0x01>()) return count;
+    ++count;
+    return count;
+case 0x01c973:
+    // native-successors primary=0xa2:0x01c973 variants=0xa2:0x01c973
+    if(count>=budget || pipeline_address!=0x01c973 || !native_step<0xa2>()) return count;
+    ++count;
+    return count;
+case 0x01c975:
+    // native-successors primary=0x05:0x01c975 variants=0x05:0x01c975
+    if(count>=budget || pipeline_address!=0x01c975 || !native_step<0x05>()) return count;
+    ++count;
+    return count;
+case 0x01c977:
+    // native-successors primary=0x01:0x01c977 variants=0x01:0x01c977
+    if(count>=budget || pipeline_address!=0x01c977 || !native_step<0x01>()) return count;
+    ++count;
+    return count;
+case 0x01c978:
+    // native-successors primary=0xa0:0x01c978 variants=0xa0:0x01c978
+    if(count>=budget || pipeline_address!=0x01c978 || !native_step<0xa0>()) return count;
+    ++count;
+    return count;
+case 0x01c97a:
+    // native-successors primary=0x13:0x01c97a variants=0x13:0x01c97a
+    if(count>=budget || pipeline_address!=0x01c97a || !native_step<0x13>()) return count;
+    ++count;
+    return count;
+case 0x01c97b:
+    // native-successors primary=0x73:0x01c97b variants=0x73:0x01c97b
+    if(count>=budget || pipeline_address!=0x01c97b || !native_step<0x73>()) return count;
+    ++count;
+    return count;
 case 0x01c97c:
     // native-successors primary=0xb3:0x01c97d variants=0xb3:0x01c97d
     if(count>=budget || pipeline_address!=0x01c97c || !native_step<0xb3>()) return count;
@@ -49917,6 +49977,91 @@ case 0x01ca38:
 case 0x01ca3a:
     // native-successors primary=0x01:? variants=0x01:?
     if(count>=budget || pipeline_address!=0x01ca3a || !native_step<0x01>()) return count;
+    ++count;
+    return count;
+case 0x01ca3b:
+    // native-successors primary=0xb7:0x01ca3b variants=0xb7:0x01ca3b
+    if(count>=budget || pipeline_address!=0x01ca3b || !native_step<0xb7>()) return count;
+    ++count;
+    return count;
+case 0x01ca3c:
+    // native-successors primary=0x4d:0x01ca3c variants=0x4d:0x01ca3c
+    if(count>=budget || pipeline_address!=0x01ca3c || !native_step<0x4d>()) return count;
+    ++count;
+    return count;
+case 0x01ca3d:
+    // native-successors primary=0x97:0x01ca3d variants=0x97:0x01ca3d
+    if(count>=budget || pipeline_address!=0x01ca3d || !native_step<0x97>()) return count;
+    ++count;
+    return count;
+case 0x01ca3e:
+    // native-successors primary=0x57:0x01ca3e variants=0x57:0x01ca3e
+    if(count>=budget || pipeline_address!=0x01ca3e || !native_step<0x57>()) return count;
+    ++count;
+    return count;
+case 0x01ca3f:
+    // native-successors primary=0x17:0x01ca3f variants=0x17:0x01ca3f
+    if(count>=budget || pipeline_address!=0x01ca3f || !native_step<0x17>()) return count;
+    ++count;
+    return count;
+case 0x01ca40:
+    // native-successors primary=0x3d:0x01ca40 variants=0x3d:0x01ca40
+    if(count>=budget || pipeline_address!=0x01ca40 || !native_step<0x3d>()) return count;
+    ++count;
+    return count;
+case 0x01ca41:
+    // native-successors primary=0x57:0x01ca41 variants=0x57:0x01ca41
+    if(count>=budget || pipeline_address!=0x01ca41 || !native_step<0x57>()) return count;
+    ++count;
+    return count;
+case 0x01ca42:
+    // native-successors primary=0xd7:0x01ca42 variants=0xd7:0x01ca42
+    if(count>=budget || pipeline_address!=0x01ca42 || !native_step<0xd7>()) return count;
+    ++count;
+    return count;
+case 0x01ca43:
+    // native-successors primary=0xb7:0x01ca43 variants=0xb7:0x01ca43
+    if(count>=budget || pipeline_address!=0x01ca43 || !native_step<0xb7>()) return count;
+    ++count;
+    return count;
+case 0x01ca44:
+    // native-successors primary=0x9e:0x01ca44 variants=0x9e:0x01ca44
+    if(count>=budget || pipeline_address!=0x01ca44 || !native_step<0x9e>()) return count;
+    ++count;
+    return count;
+case 0x01ca45:
+    // native-successors primary=0xf4:0x01ca45 variants=0xf4:0x01ca45
+    if(count>=budget || pipeline_address!=0x01ca45 || !native_step<0xf4>()) return count;
+    ++count;
+    return count;
+case 0x01ca48:
+    // native-successors primary=0x54:0x01ca48 variants=0x54:0x01ca48
+    if(count>=budget || pipeline_address!=0x01ca48 || !native_step<0x54>()) return count;
+    ++count;
+    return count;
+case 0x01ca49:
+    // native-successors primary=0x3d:0x01ca49 variants=0x3d:0x01ca49
+    if(count>=budget || pipeline_address!=0x01ca49 || !native_step<0x3d>()) return count;
+    ++count;
+    return count;
+case 0x01ca4a:
+    // native-successors primary=0xa4:0x01ca4a variants=0xa4:0x01ca4a
+    if(count>=budget || pipeline_address!=0x01ca4a || !native_step<0xa4>()) return count;
+    ++count;
+    return count;
+case 0x01ca4c:
+    // native-successors primary=0x54:0x01ca4c variants=0x54:0x01ca4c
+    if(count>=budget || pipeline_address!=0x01ca4c || !native_step<0x54>()) return count;
+    ++count;
+    return count;
+case 0x01ca4d:
+    // native-successors primary=0x05:0x01ca4d variants=0x05:0x01ca4d
+    if(count>=budget || pipeline_address!=0x01ca4d || !native_step<0x05>()) return count;
+    ++count;
+    return count;
+case 0x01ca4f:
+    // native-successors primary=0x01:0x01ca4f variants=0x01:0x01ca4f
+    if(count>=budget || pipeline_address!=0x01ca4f || !native_step<0x01>()) return count;
     ++count;
     return count;
 case 0x01ca50:
@@ -60134,6 +60279,131 @@ case 0x01d845:
     if(count>=budget || pipeline_address!=0x01d845 || !native_step<0x01>()) return count;
     ++count;
     return count;
+case 0x01d846:
+    // native-successors primary=0xa4:0x01d846 variants=0xa4:0x01d846
+    if(count>=budget || pipeline_address!=0x01d846 || !native_step<0xa4>()) return count;
+    ++count;
+    return count;
+case 0x01d848:
+    // native-successors primary=0x3f:0x01d848 variants=0x3f:0x01d848
+    if(count>=budget || pipeline_address!=0x01d848 || !native_step<0x3f>()) return count;
+    ++count;
+    return count;
+case 0x01d849:
+    // native-successors primary=0x64:0x01d849 variants=0x64:0x01d849
+    if(count>=budget || pipeline_address!=0x01d849 || !native_step<0x64>()) return count;
+    ++count;
+    return count;
+case 0x01d84a:
+    // native-successors primary=0x0b:0x01d84a variants=0x0b:0x01d84a
+    if(count>=budget || pipeline_address!=0x01d84a || !native_step<0x0b>()) return count;
+    ++count;
+    return count;
+case 0x01d84c:
+    // native-successors primary=0x01:0x01d84c variants=0x01:0x01d84c
+    if(count>=budget || pipeline_address!=0x01d84c || !native_step<0x01>()) return count;
+    ++count;
+    return count;
+case 0x01d84f:
+    // native-successors primary=0x20:0x01d84f variants=0x20:0x01d84f
+    if(count>=budget || pipeline_address!=0x01d84f || !native_step<0x20>()) return count;
+    ++count;
+    return count;
+case 0x01d850:
+    // native-successors primary=0x14:0x01d850 variants=0x14:0x01d850
+    if(count>=budget || pipeline_address!=0x01d850 || !native_step<0x14>()) return count;
+    ++count;
+    return count;
+case 0x01d851:
+    // native-successors primary=0x3d:0x01d851 variants=0x3d:0x01d851
+    if(count>=budget || pipeline_address!=0x01d851 || !native_step<0x3d>()) return count;
+    ++count;
+    return count;
+case 0x01d852:
+    // native-successors primary=0xf1:0x01d852 variants=0xf1:0x01d852
+    if(count>=budget || pipeline_address!=0x01d852 || !native_step<0xf1>()) return count;
+    ++count;
+    return count;
+case 0x01d855:
+    // native-successors primary=0x21:0x01d855 variants=0x21:0x01d855
+    if(count>=budget || pipeline_address!=0x01d855 || !native_step<0x21>()) return count;
+    ++count;
+    return count;
+case 0x01d856:
+    // native-successors primary=0x3e:0x01d856 variants=0x3e:0x01d856
+    if(count>=budget || pipeline_address!=0x01d856 || !native_step<0x3e>()) return count;
+    ++count;
+    return count;
+case 0x01d857:
+    // native-successors primary=0x51:0x01d857 variants=0x51:0x01d857
+    if(count>=budget || pipeline_address!=0x01d857 || !native_step<0x51>()) return count;
+    ++count;
+    return count;
+case 0x01d858:
+    // native-successors primary=0xf0:0x01d858 variants=0xf0:0x01d858
+    if(count>=budget || pipeline_address!=0x01d858 || !native_step<0xf0>()) return count;
+    ++count;
+    return count;
+case 0x01d85b:
+    // native-successors primary=0x97:0x01d85b variants=0x97:0x01d85b
+    if(count>=budget || pipeline_address!=0x01d85b || !native_step<0x97>()) return count;
+    ++count;
+    return count;
+case 0x01d85c:
+    // native-successors primary=0xa2:0x01d85c variants=0xa2:0x01d85c
+    if(count>=budget || pipeline_address!=0x01d85c || !native_step<0xa2>()) return count;
+    ++count;
+    return count;
+case 0x01d85e:
+    // native-successors primary=0x52:0x01d85e variants=0x52:0x01d85e
+    if(count>=budget || pipeline_address!=0x01d85e || !native_step<0x52>()) return count;
+    ++count;
+    return count;
+case 0x01d85f:
+    // native-successors primary=0x24:0x01d85f variants=0x24:0x01d85f
+    if(count>=budget || pipeline_address!=0x01d85f || !native_step<0x24>()) return count;
+    ++count;
+    return count;
+case 0x01d860:
+    // native-successors primary=0x12:0x01d860 variants=0x12:0x01d860
+    if(count>=budget || pipeline_address!=0x01d860 || !native_step<0x12>()) return count;
+    ++count;
+    return count;
+case 0x01d861:
+    // native-successors primary=0x12:0x01d861 variants=0x12:0x01d861
+    if(count>=budget || pipeline_address!=0x01d861 || !native_step<0x12>()) return count;
+    ++count;
+    return count;
+case 0x01d862:
+    // native-successors primary=0x62:0x01d862 variants=0x62:0x01d862
+    if(count>=budget || pipeline_address!=0x01d862 || !native_step<0x62>()) return count;
+    ++count;
+    return count;
+case 0x01d863:
+    // native-successors primary=0xa3:0x01d863 variants=0xa3:0x01d863
+    if(count>=budget || pipeline_address!=0x01d863 || !native_step<0xa3>()) return count;
+    ++count;
+    return count;
+case 0x01d865:
+    // native-successors primary=0xa0:0x01d865 variants=0xa0:0x01d865
+    if(count>=budget || pipeline_address!=0x01d865 || !native_step<0xa0>()) return count;
+    ++count;
+    return count;
+case 0x01d867:
+    // native-successors primary=0x94:0x01d867 variants=0x94:0x01d867
+    if(count>=budget || pipeline_address!=0x01d867 || !native_step<0x94>()) return count;
+    ++count;
+    return count;
+case 0x01d868:
+    // native-successors primary=0xff:0x01d868 variants=0xff:0x01d868
+    if(count>=budget || pipeline_address!=0x01d868 || !native_step<0xff>()) return count;
+    ++count;
+    return count;
+case 0x01d86b:
+    // native-successors primary=0x01:0x01d86b variants=0x01:0x01d86b
+    if(count>=budget || pipeline_address!=0x01d86b || !native_step<0x01>()) return count;
+    ++count;
+    return count;
 case 0x01d86c:
     // native-successors primary=0x3d:0x01d86d variants=0x3d:0x01d86d
     if(count>=budget || pipeline_address!=0x01d86c || !native_step<0x3d>()) return count;
@@ -61267,6 +61537,181 @@ case 0x01d9d1:
 case 0x01d9d2:
     // native-successors primary=0x01:? variants=0x01:?
     if(count>=budget || pipeline_address!=0x01d9d2 || !native_step<0x01>()) return count;
+    ++count;
+    return count;
+case 0x01d9d6:
+    // native-successors primary=0x23:0x01d9d6 variants=0x23:0x01d9d6
+    if(count>=budget || pipeline_address!=0x01d9d6 || !native_step<0x23>()) return count;
+    ++count;
+    return count;
+case 0x01d9d7:
+    // native-successors primary=0xb3:0x01d9d7 variants=0xb3:0x01d9d7
+    if(count>=budget || pipeline_address!=0x01d9d7 || !native_step<0xb3>()) return count;
+    ++count;
+    return count;
+case 0x01d9d8:
+    // native-successors primary=0x09:0x01d9d8 variants=0x09:0x01d9d8
+    if(count>=budget || pipeline_address!=0x01d9d8 || !native_step<0x09>()) return count;
+    ++count;
+    return count;
+case 0x01d9da:
+    // native-successors primary=0x20:0x01d9da variants=0x20:0x01d9da
+    if(count>=budget || pipeline_address!=0x01d9da || !native_step<0x20>()) return count;
+    ++count;
+    return count;
+case 0x01d9db:
+    // native-successors primary=0x15:0x01d9db variants=0x15:0x01d9db
+    if(count>=budget || pipeline_address!=0x01d9db || !native_step<0x15>()) return count;
+    ++count;
+    return count;
+case 0x01d9dc:
+    // native-successors primary=0x4e:0x01d9dc variants=0x4e:0x01d9dc
+    if(count>=budget || pipeline_address!=0x01d9dc || !native_step<0x4e>()) return count;
+    ++count;
+    return count;
+case 0x01d9dd:
+    // native-successors primary=0x24:0x01d9dd variants=0x24:0x01d9dd
+    if(count>=budget || pipeline_address!=0x01d9dd || !native_step<0x24>()) return count;
+    ++count;
+    return count;
+case 0x01d9de:
+    // native-successors primary=0xb4:0x01d9de variants=0xb4:0x01d9de
+    if(count>=budget || pipeline_address!=0x01d9de || !native_step<0xb4>()) return count;
+    ++count;
+    return count;
+case 0x01d9df:
+    // native-successors primary=0x09:0x01d9df variants=0x09:0x01d9df
+    if(count>=budget || pipeline_address!=0x01d9df || !native_step<0x09>()) return count;
+    ++count;
+    return count;
+case 0x01d9e1:
+    // native-successors primary=0x01:0x01d9e1 variants=0x01:0x01d9e1
+    if(count>=budget || pipeline_address!=0x01d9e1 || !native_step<0x01>()) return count;
+    ++count;
+    return count;
+case 0x01d9e2:
+    // native-successors primary=0x02:0x01d9e2 variants=0x02:0x01d9e2
+    if(count>=budget || pipeline_address!=0x01d9e2 || !native_step<0x02>()) return count;
+    ++count;
+    return count;
+case 0x01d9e3:
+    // native-successors primary=0x2c:0x01d9e3 variants=0x2c:0x01d9e3
+    if(count>=budget || pipeline_address!=0x01d9e3 || !native_step<0x2c>()) return count;
+    ++count;
+    return count;
+case 0x01d9e4:
+    // native-successors primary=0xb3:0x01d9e4 variants=0xb3:0x01d9e4
+    if(count>=budget || pipeline_address!=0x01d9e4 || !native_step<0xb3>()) return count;
+    ++count;
+    return count;
+case 0x01d9e5:
+    // native-successors primary=0x2f:0x01d9e5 variants=0x2f:0x01d9e5
+    if(count>=budget || pipeline_address!=0x01d9e5 || !native_step<0x2f>()) return count;
+    ++count;
+    return count;
+case 0x01d9e6:
+    // native-successors primary=0x1d:0x01d9e6 variants=0x1d:0x01d9e6
+    if(count>=budget || pipeline_address!=0x01d9e6 || !native_step<0x1d>()) return count;
+    ++count;
+    return count;
+case 0x01d9e7:
+    // native-successors primary=0xb1:0x01d9e7 variants=0xb1:0x01d9e7
+    if(count>=budget || pipeline_address!=0x01d9e7 || !native_step<0xb1>()) return count;
+    ++count;
+    return count;
+case 0x01d9e8:
+    // native-successors primary=0x52:0x01d9e8 variants=0x52:0x01d9e8
+    if(count>=budget || pipeline_address!=0x01d9e8 || !native_step<0x52>()) return count;
+    ++count;
+    return count;
+case 0x01d9e9:
+    // native-successors primary=0x3e:0x01d9e9 variants=0x3e:0x01d9e9
+    if(count>=budget || pipeline_address!=0x01d9e9 || !native_step<0x3e>()) return count;
+    ++count;
+    return count;
+case 0x01d9ea:
+    // native-successors primary=0x71:0x01d9ea variants=0x71:0x01d9ea
+    if(count>=budget || pipeline_address!=0x01d9ea || !native_step<0x71>()) return count;
+    ++count;
+    return count;
+case 0x01d9eb:
+    // native-successors primary=0x09:0x01d9eb variants=0x09:0x01d9eb
+    if(count>=budget || pipeline_address!=0x01d9eb || !native_step<0x09>()) return count;
+    ++count;
+    return count;
+case 0x01d9ed:
+    // native-successors primary=0x01:0x01d9ed variants=0x01:0x01d9ed
+    if(count>=budget || pipeline_address!=0x01d9ed || !native_step<0x01>()) return count;
+    ++count;
+    return count;
+case 0x01d9ee:
+    // native-successors primary=0xa0:0x01d9ee variants=0xa0:0x01d9ee
+    if(count>=budget || pipeline_address!=0x01d9ee || !native_step<0xa0>()) return count;
+    ++count;
+    return count;
+case 0x01d9f0:
+    // native-successors primary=0x05:0x01d9f0 variants=0x05:0x01d9f0
+    if(count>=budget || pipeline_address!=0x01d9f0 || !native_step<0x05>()) return count;
+    ++count;
+    return count;
+case 0x01d9f2:
+    // native-successors primary=0x01:0x01d9f2 variants=0x01:0x01d9f2
+    if(count>=budget || pipeline_address!=0x01d9f2 || !native_step<0x01>()) return count;
+    ++count;
+    return count;
+case 0x01d9f3:
+    // native-successors primary=0xb5:0x01d9f3 variants=0xb5:0x01d9f3
+    if(count>=budget || pipeline_address!=0x01d9f3 || !native_step<0xb5>()) return count;
+    ++count;
+    return count;
+case 0x01d9f4:
+    // native-successors primary=0x4e:0x01d9f4 variants=0x4e:0x01d9f4
+    if(count>=budget || pipeline_address!=0x01d9f4 || !native_step<0x4e>()) return count;
+    ++count;
+    return count;
+case 0x01d9f5:
+    // native-successors primary=0x3c:0x01d9f5 variants=0x3c:0x01d9f5
+    if(count>=budget || pipeline_address!=0x01d9f5 || !native_step<0x3c>()) return count;
+    ++count;
+    return count;
+case 0x01d9f6:
+    // native-successors primary=0x4c:0x01d9f6 variants=0x4c:0x01d9f6
+    if(count>=budget || pipeline_address!=0x01d9f6 || !native_step<0x4c>()) return count;
+    ++count;
+    return count;
+case 0x01d9f7:
+    // native-successors primary=0x21:0x01d9f7 variants=0x21:0x01d9f7
+    if(count>=budget || pipeline_address!=0x01d9f7 || !native_step<0x21>()) return count;
+    ++count;
+    return count;
+case 0x01d9f8:
+    // native-successors primary=0x63:0x01d9f8 variants=0x63:0x01d9f8
+    if(count>=budget || pipeline_address!=0x01d9f8 || !native_step<0x63>()) return count;
+    ++count;
+    return count;
+case 0x01d9f9:
+    // native-successors primary=0xe4:0x01d9f9 variants=0xe4:0x01d9f9
+    if(count>=budget || pipeline_address!=0x01d9f9 || !native_step<0xe4>()) return count;
+    ++count;
+    return count;
+case 0x01d9fa:
+    // native-successors primary=0x08:0x01d9fa variants=0x08:0x01d9fa
+    if(count>=budget || pipeline_address!=0x01d9fa || !native_step<0x08>()) return count;
+    ++count;
+    return count;
+case 0x01d9fc:
+    // native-successors primary=0xd2:0x01d9fc variants=0xd2:0x01d9fc
+    if(count>=budget || pipeline_address!=0x01d9fc || !native_step<0xd2>()) return count;
+    ++count;
+    return count;
+case 0x01d9fd:
+    // native-successors primary=0x9b:0x01d9fd variants=0x9b:0x01d9fd
+    if(count>=budget || pipeline_address!=0x01d9fd || !native_step<0x9b>()) return count;
+    ++count;
+    return count;
+case 0x01d9fe:
+    // native-successors primary=0x01:0x01d9fe variants=0x01:0x01d9fe
+    if(count>=budget || pipeline_address!=0x01d9fe || !native_step<0x01>()) return count;
     ++count;
     return count;
 case 0x01d9ff:

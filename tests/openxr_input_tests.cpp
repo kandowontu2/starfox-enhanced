@@ -665,8 +665,9 @@ int main() try {
             FrameMenu haptic;
             require(haptic.haptics_percent==60 && haptic.haptics_strength()==.6F);
             haptic.page=Page::options;haptic.selection=9;
-            require(haptic.labels()[9]=="HAPTICS STRENGTH: 60%" && haptic.row_count()==12
-                && haptic.labels()[10]=="VR PRESENTATION" && haptic.labels()[11]=="BACK");
+            require(haptic.labels()[9]=="HAPTICS STRENGTH: 60%" && haptic.row_count()==13
+                && haptic.labels()[10]=="VR PRESENTATION" && haptic.labels()[11]=="BACK"
+                && haptic.labels()[12]=="AUDIO");
             for(const unsigned expected:{70U,80U,90U,100U,0U,10U}) {
                 haptic.sample({},true);haptic.sample(press,true);require(haptic.haptics_percent==expected);
             }

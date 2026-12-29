@@ -19,6 +19,8 @@ Use an unmodified US/European or Japanese retail Star Fox 2 ROM. The game create
 
 ## A few things to know
 
+The experimental New 3DS build and the dedicated VR apps play Original and EX. They use `Starfox-Assets.BIN`. Star Fox 2 is available in the standard game.
+
 SF2 uses its own in-game saves. The save-state shortcuts, enhanced backgrounds, and enhanced ground textures aren't available in SF2. MSU-1 music is for Original only.
 
 Heavy fights and some scene changes can still stutter. You may also see occasional flicker near the edges in widescreen.

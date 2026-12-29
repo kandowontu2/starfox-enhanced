@@ -509,6 +509,13 @@ struct Starfox2Presentation::Impl {
         collect(lettering,{"MARK_0","MARK_0R","MARK_N","MARK_NN","MARK_I","MARK_T","MARK_E","MARK_D","MARK_O"});
         const auto beams=light_beam_shapes(symbols),unlit_models=unlit_model_shapes(symbols);
         emissive.insert(beams.begin(),beams.end());unlit.insert(unlit_models.begin(),unlit_models.end());
+        // SF2's d_sen_beam, armada_warp and title_dragon_beam paths
+        // use these light shafts independently of the WARP_LASER family.
+        for(const auto* name:{"WARP","WARPL","WARPS"})
+            for(const auto address:symbols.find(name))if(address>=0x8000U && address<=0xffffU) {
+                emissive.insert(address);
+                unlit.insert(address);
+            }
         frame.enable_layer_tags(true);frame.begin_write_coverage();
     }
     bool sprite_commands(RasterCommands& commands,const simulation::Starfox2SpritePacket& packet,

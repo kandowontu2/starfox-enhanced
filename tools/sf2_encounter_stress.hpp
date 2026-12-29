@@ -51,7 +51,7 @@ public:
         if(slice%180U<64U)result|=boost;
         if(slice%180U>=90U && slice%180U<114U)result|=brake;
         if(slice%192U>=64U && slice%192U<68U)result|=bomb;
-        if(slice%192U>=80U && slice%192U<83U)result|=select;
+        if(slice%192U>=80U && slice%192U<83U)result|=starfox::input::select;
         return result;
     }
     void observe(const starfox::simulation::Starfox2Session& game,unsigned slice,
@@ -72,7 +72,7 @@ public:
         for(unsigned i=0;i<directions.size();++i)direction_counts_[i]+=direction==directions[i];
         fire_+=bool(buttons&(classic?y:b));boost_+=bool(buttons&(classic?x:y));
         brake_+=bool(buttons&(classic?b:a));bomb_+=bool(buttons&(classic?a:x));
-        transform_+=bool(buttons&select);
+        transform_+=bool(buttons&starfox::input::select);
         // PLROTY is not updated by the live SF2 flight controls. Follow
         // PLAYPT1 to the active actor, using its 256 heading values per revolution.
         const unsigned player=game.source_word("PLAYPT1");

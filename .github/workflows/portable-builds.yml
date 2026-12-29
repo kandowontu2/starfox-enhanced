@@ -35,6 +35,12 @@ permissions:
   contents: write
 
 jobs:
+  new-3ds:
+    if: ${{ !inputs.quest_only && !inputs.source_checks_only && !inputs.windows_x64_only }}
+    permissions:
+      contents: read
+    uses: ./.github/workflows/3ds-native-check.yml
+
   updater-checks:
     if: ${{ !inputs.quest_only && !inputs.source_checks_only }}
     uses: ./.github/workflows/updater-checks.yml
@@ -1147,7 +1153,7 @@ jobs:
 
   release-checksums:
     name: Release package checksums
-    needs: [updater-checks, windows-x64, windows-x86, xbox-uwp-x64, linux-x64, macos-universal, ios-device, android-arm64, quest-arm64, windows-pcvr, switch-homebrew, vita-homebrew, linux-vr-host-tests, steam-frame-arm64, ps5-homebrew]
+    needs: [updater-checks, new-3ds, windows-x64, windows-x86, xbox-uwp-x64, linux-x64, macos-universal, ios-device, android-arm64, quest-arm64, windows-pcvr, switch-homebrew, vita-homebrew, linux-vr-host-tests, steam-frame-arm64, ps5-homebrew]
     # Implicit success() keeps incomplete/failed platform runs in draft.
     if: ${{ !inputs.quest_only && !inputs.source_checks_only && !inputs.windows_x64_only && (github.event_name == 'push' || inputs.release_tag != '') }}
     runs-on: ubuntu-latest
@@ -1164,9 +1170,14 @@ jobs:
         shell: bash
         run: |
           cd packages
-          # Check the complete expected inventory, not just whatever happened
-          # to be downloaded. Diagnostic artifacts and 3DS are not releases.
+          # Only the packaged player goes to GitHub Releases. Keep the
+          # toolchain diagnostics and individual probes in Actions.
+          new3ds=StarFoxEnhanced-0.9.0-new-3ds-experimental.zip
+          mv StarFoxEnhanced-3ds-test.zip "$new3ds"
+          unzip -p "$new3ds" BUILD-INFO.json | jq -e --arg commit "$GITHUB_SHA" \
+            '.source_commit == $commit and .version == "0.9.0" and .experimental == true and .private_assets_included == false'
           assets=(
+            "$new3ds"
             StarFoxEnhanced-0.9.0-windows-x64.zip
             StarFoxEnhanced-0.9.0-dlss-windows-x64.zip
             StarFoxAssetBuilder-0.9.0-windows-x64.zip
@@ -1186,5 +1197,5 @@ jobs:
           for asset in "${assets[@]}"; do test -s "$asset"; done
           sha256sum "${assets[@]}" > SHA256SUMS.txt
           tag="${REQUESTED_TAG:-${GITHUB_REF_NAME}}"
-          gh release upload "${tag}" SHA256SUMS.txt --clobber
+          gh release upload "${tag}" "$new3ds" SHA256SUMS.txt --clobber
           gh release edit "${tag}" --draft=false --latest

@@ -1840,7 +1840,11 @@ if(STARFOX_BUILD_TESTS)
             "${CMAKE_CURRENT_SOURCE_DIR}/upstream-ultrastarfox2/SF2.SFC"
             "${CMAKE_CURRENT_SOURCE_DIR}/upstream-ultrastarfox2/SYMBOLS.TXT"
             "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/starfox2-campaign.txt" --check-initials)
-        set_tests_properties(starfox2_campaign starfox2_initials_audio PROPERTIES LABELS "integration;long")
+        add_test(NAME starfox2_initials_input COMMAND starfox2_campaign_check
+            "${CMAKE_CURRENT_SOURCE_DIR}/upstream-ultrastarfox2/SF2.SFC"
+            "${CMAKE_CURRENT_SOURCE_DIR}/upstream-ultrastarfox2/SYMBOLS.TXT"
+            "${CMAKE_CURRENT_SOURCE_DIR}/tests/fixtures/starfox2-campaign.txt" --check-initials-input)
+        set_tests_properties(starfox2_campaign starfox2_initials_audio starfox2_initials_input PROPERTIES LABELS "integration;long")
         add_test(NAME starfox2_encounter_smoke COMMAND starfox2_encounter_check
             "${CMAKE_CURRENT_SOURCE_DIR}/upstream-ultrastarfox2/SF2.SFC"
             "${CMAKE_CURRENT_SOURCE_DIR}/upstream-ultrastarfox2/SYMBOLS.TXT"

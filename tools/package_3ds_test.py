@@ -53,7 +53,11 @@ def package(elf: Path, three_dsx: Path, smdh: Path, source_commit: str, output: 
     if output.suffix.lower() != ".zip" or output.exists():
         raise ValueError("Output must be a new .zip file; existing packages are never overwritten")
     info = validate_native(elf, three_dsx, smdh)
-    info.update(source_commit=source_commit, experimental=True, hardware_accepted=False,
+    versions = Path(__file__).resolve().parents[1] / "cmake/ReleaseVersion.cmake"
+    version = re.search(r'set\(STARFOX_RELEASE_VERSION "([0-9.]+)"\)', versions.read_text(encoding="utf-8"))
+    if not version:
+        raise ValueError("Missing Star Fox Enhanced version")
+    info.update(version=version[1], source_commit=source_commit, experimental=True, hardware_accepted=False,
                 target="New Nintendo 3DS / New 3DS XL stereo; New Nintendo 2DS XL mono",
                 supported_models=["New Nintendo 3DS", "New Nintendo 3DS XL", "New Nintendo 2DS XL"],
                 hardware_policy={"new_3ds": "CPU/cache speedup and slider-controlled stereo",
@@ -66,7 +70,8 @@ def package(elf: Path, three_dsx: Path, smdh: Path, source_commit: str, output: 
     payload = {
         APP_DIR + "starfox-enhanced.3dsx": three_dsx.read_bytes(),
         APP_DIR + "starfox-enhanced.smdh": smdh.read_bytes(),
-        "README.txt": instructions.read_bytes() + b"\n\n" + attribution.read_bytes(),
+        "README.txt": (instructions.read_text(encoding="utf-8") + "\n\n"
+                       + attribution.read_text(encoding="utf-8")).encode("utf-8"),
         "BUILD-INFO.json": (json.dumps(info, indent=2, sort_keys=True) + "\n").encode(),
     }
     payload["SHA256SUMS.txt"] = "".join(f"{digest(value)}  {name}\n" for name, value in sorted(payload.items())).encode()

@@ -194,7 +194,25 @@ struct Starfox2Compositor::Impl {
     };
     std::array<SceneryRow,224> fractional_rows{};
     bool fractional_scenery{};
-    double scroll_alpha{};
+    double scroll_alpha{},offset_alpha{};
+    struct CameraClock {
+        double start{-1.},last_transfer{-1.},duration{.05};
+        double sample(double now) const {
+            return start<0 ? 1. : std::clamp((now-start)/duration,0.,1.);
+        }
+        void begin(double tick,double cadence) {
+            // A four-slice transfer following a three-slice one can land
+            // one refresh after the previous endpoint was already shown.
+            // Carry that refresh into the new segment, never across a stop.
+            const double late=tick-(start+duration);
+            start=tick;
+            if(late>0. && tick-last_transfer<=duration*1.5)
+                start-=std::min(late,cadence/3.);
+            last_transfer=tick;
+            duration=cadence;
+        }
+    } pan_clock,roll_clock;
+    double job_tick{-1.},cadence{.05};
     static double scroll_value(int a,int b,int period,double alpha) noexcept {
         const int delta=((b-a+period/2)&(period-1))-period/2;
         return std::abs(delta)>=96?b:a+delta*alpha;
@@ -215,7 +233,7 @@ struct Starfox2Compositor::Impl {
         double value=b&mask;
         if(a&b&enable) {
             const auto size=bitmap_background==2?drawing.bg1_screen_size:drawing.bg2_screen_size;
-            value=scroll_value(a&mask,b&mask,(size&(axis?2U:1U))?512:256,scroll_alpha);
+            value=scroll_value(a&mask,b&mask,(size&(axis?2U:1U))?512:256,offset_alpha);
         }
         return {value,bool(b&enable)};
     }
@@ -305,27 +323,50 @@ struct Starfox2Compositor::Impl {
                 cut=samples>=16 && jumps>samples/2;
             }
         }
-        // HDMA often publishes the camera scroll one slice after the model
-        // job. Freeze the starting point only. Refresh the destination even
-        // at fractional alpha, then carry it into the next generation.
-        const bool endpoint=!std::isfinite(options.scroll_alpha) || options.scroll_alpha>=1.;
+        // The sky registers and BG3 roll table transfer on separate source
+        // ticks. A model job can arrive between them or after both. Keep
+        // each pair until its own next transfer, even across job boundaries.
+        const bool timed=options.scroll_tick>=0.;
+        cut|=timed!=(job_tick>=0.) || (timed && options.scroll_tick<job_tick);
         const bool advance=cut || last.generation!=options.scroll_generation;
-        if(advance) {
-            prior_scroll=last;
-            last={options.scroll_generation,options.scroll_epoch,channel,drawing.background_mode,
-                base,characters,size,drawing.source_scroll_enabled,x,y,horizontal,vertical,
-                drawing.bg3_screen_base,drawing.bg3_screen_size,drawing.bg3_tile_size_16};
-        } else {
-            last.x=x;last.y=y;
-            if(last.scanlines){last.horizontal=horizontal;last.vertical=vertical;}
+        if(cut) {
+            pan_clock={};roll_clock={};cadence=.05;
+        } else if(timed && advance) {
+            const double interval=options.scroll_tick-job_tick;
+            if(interval>.01 && interval<.1)cadence=interval;
         }
+        if(advance)job_tick=options.scroll_tick;
+        const bool pan_changed=last.scanlines ? last.horizontal!=horizontal || last.vertical!=vertical
+                                              : last.x!=x || last.y!=y;
+        if(timed && pan_changed && !cut) {
+            prior_scroll.x=last.x;prior_scroll.y=last.y;
+            prior_scroll.horizontal=last.horizontal;prior_scroll.vertical=last.vertical;
+            pan_clock.begin(options.scroll_tick,cadence);
+        }
+        if(!timed && advance)prior_scroll=last;
+        if(cut)last={options.scroll_generation,options.scroll_epoch,channel,drawing.background_mode,
+            base,characters,size,drawing.source_scroll_enabled,x,y,horizontal,vertical,
+            drawing.bg3_screen_base,drawing.bg3_screen_size,drawing.bg3_tile_size_16};
+        last.generation=options.scroll_generation;
+        last.x=x;last.y=y;
+        if(last.scanlines){last.horizontal=horizontal;last.vertical=vertical;}
+        bool roll_changed=false;
+        const unsigned enable=bg1?0x2000U:0x4000U;
         for(unsigned i=0;i<entries;++i) {
             const auto address=((last.offset_base+i)&0x7fffU)*2U;
-            last.offsets[i]=drawing.vram[address]|(unsigned(drawing.vram[address+1])<<8U);
+            const auto word=drawing.vram[address]|(unsigned(drawing.vram[address+1])<<8U);
+            if(timed && !cut && !roll_changed && ((word|last.offsets[i])&enable)
+                && ((word^last.offsets[i])&(enable|1023U))) {
+                prior_scroll.offsets=last.offsets;
+                roll_clock.begin(options.scroll_tick,cadence);
+                roll_changed=true;
+            }
+            last.offsets[i]=std::uint16_t(word);
         }
         if(cut)prior_scroll=last;
-        if(endpoint)return;
-        scroll_alpha=std::max(0.,options.scroll_alpha);
+        scroll_alpha=timed?pan_clock.sample(options.scroll_sample):std::max(0.,options.scroll_alpha);
+        offset_alpha=timed?roll_clock.sample(options.scroll_sample):scroll_alpha;
+        if((!timed && !std::isfinite(options.scroll_alpha)) || (scroll_alpha>=1. && offset_alpha>=1.))return;
         const auto blend=[&](int a,int b,int period) {
             // Take the short way around a tilemap wrap, never pan across a cut.
             return std::int16_t(std::lround(scroll_value(a,b,period,scroll_alpha)));
@@ -335,15 +376,14 @@ struct Starfox2Compositor::Impl {
         // SF2 rolls and pitches its sky via BG3 vertical offsets even
         // when both Y scroll registers are stationary. Keep the same
         // source pair as the camera, including repeated fractional poses.
-        const unsigned enable=bg1?0x2000U:0x4000U;
         offset_count=entries;
         for(unsigned i=0;i<entries;++i) {
             const auto a=prior_scroll.offsets[i],b=last.offsets[i];
             vertical_offsets[i]=b;
             horizontal_offsets[i]=(b&0xfc00U)|(b&1016U);
             if(a!=b && (a&b&enable)) {
-                vertical_offsets[i]=(b&0xfc00U)|(unsigned(blend(a&1023,b&1023,h))&1023U);
-                horizontal_offsets[i]=(b&0xfc00U)|(unsigned(blend(a&1016,b&1016,w))&1023U);
+                vertical_offsets[i]=(b&0xfc00U)|(unsigned(std::lround(scroll_value(a&1023,b&1023,h,offset_alpha)))&1023U);
+                horizontal_offsets[i]=(b&0xfc00U)|(unsigned(std::lround(scroll_value(a&1016,b&1016,w,offset_alpha)))&1023U);
                 horizontal_offsets_changed|=bool((a^b)&1016U&unsigned(w-1));
             }
         }
@@ -392,7 +432,7 @@ struct Starfox2Compositor::Impl {
                     const auto& prior=row.prior_fit[axis];
                     if(fit.count && prior.count) {
                         const auto size=bitmap_background==2?drawing.bg1_screen_size:drawing.bg2_screen_size;
-                        value=scroll_value(amount(prior),int(value),(size&(axis?2U:1U))?512:256,scroll_alpha);
+                        value=scroll_value(amount(prior),int(value),(size&(axis?2U:1U))?512:256,offset_alpha);
                     }
                     return SceneryOffset{value,fit.count!=0};
                 };
@@ -529,7 +569,7 @@ struct Starfox2Compositor::Impl {
         // FRIENDS.ASM opens the portrait on its own. The text appears later
         // and VRAM may be several transfers behind MESSAGECOUNT. Read the
         // displayed 4bpp bitmap's border inks in local bitmap coordinates.
-        unsigned face_top=0,face_end=0,box_top=0,box_end=0;
+        unsigned face_top=0,face_end=0,box_top=0,box_end=0,box_notch=177;
         if(screen.visible_height>=40 && screen.width>=179) {
             const auto chars=second?drawing.bg2_character_base:drawing.bg1_character_base;
             const auto ink_at=[&](unsigned x,unsigned y) {
@@ -568,11 +608,10 @@ struct Starfox2Compositor::Impl {
                 const auto border=[&](unsigned y) {
                     const auto ink=ink_at(72,y);
                     if(ink!=14 && (ink<1 || ink>4))return 0U;
-                    // Mset_kado clears x68 and x177. The separate right
-                    // vertical line is at x178 and remains inked at both
-                    // caps. Requiring that outer pixel to be clear misses
-                    // the source box and exposes geometry through its art.
-                    if(ink_at(68,y) || ink_at(177,y) || ink_at(178,y)!=ink)return 0U;
+                    // The post-title transmission clears x178 instead of
+                    // x177. Both layouts have one notch and one border pixel.
+                    const auto a=ink_at(177,y),b=ink_at(178,y);
+                    if(ink_at(68,y) || !((!a && b==ink) || (a==ink && !b)))return 0U;
                     for(unsigned x=76;x<=174;x+=4)if(ink_at(x,y)!=ink)return 0U;
                     return ink;
                 };
@@ -584,6 +623,8 @@ struct Starfox2Compositor::Impl {
                         const unsigned b=bottom-delta;
                         if(b>=screen.visible_height || border(b)!=c || ink_at(68,mid)!=c ||
                            ink_at(178,mid)!=c || ink_at(69,y+1)!=c || ink_at(177,b-1)!=c)continue;
+                        if(ink_at(177,y)!=ink_at(177,b))continue;
+                        box_notch=ink_at(177,y)?178:177;
                         box_top=y;box_end=b+1;break;
                     }
                     if(box_end)break;
@@ -635,7 +676,7 @@ struct Starfox2Compositor::Impl {
                         const unsigned bx=reference%screen.width,by=reference/screen.width;
                         const bool corner=face_end-face_top>2 && (bx==33 || bx==64)
                             && (by==face_top || by+1==face_end);
-                        const bool box_corner=(bx==68 || bx==177) && (by==box_top || by+1==box_end);
+                        const bool box_corner=(bx==68 || bx==box_notch) && (by==box_top || by+1==box_end);
                         late_artwork[offset]=(bx>=33 && bx<65 && by>=face_top && by<face_end && !corner)
                             || (bx>=68 && bx<=178 && by>=box_top && by<box_end && !box_corner);
                     } else late_artwork[offset]=reference>=options.reference_bitmap_pixels.size()

@@ -9,8 +9,9 @@
 // and a hexadecimal SNES button mask. Start from a clean in-memory battery.
 int main(int argc, char** argv) {
     try {
-        if (argc != 4 && argc != 5) throw std::runtime_error("Expected ROM, symbols, input transcript and optional --require-native or --check-initials");
-        const bool initials=argc==5 && std::string_view(argv[4])=="--check-initials";
+        if (argc != 4 && argc != 5) throw std::runtime_error("Expected ROM, symbols, input transcript and optional --require-native, --check-initials or --check-initials-input");
+        const bool type_initials=argc==5 && std::string_view(argv[4])=="--check-initials-input";
+        const bool initials=type_initials || (argc==5 && std::string_view(argv[4])=="--check-initials");
         const bool require_native=initials || (argc==5 && std::string_view(argv[4])=="--require-native");
         if(argc==5 && !require_native)throw std::runtime_error("Unknown campaign checker option");
         starfox::simulation::Starfox2Session game{
@@ -47,7 +48,7 @@ int main(int argc, char** argv) {
             // held five slices longer to exercise the last-pilot loss route.
             if (initials && i >= 77567) {
                 buttons = i > 81000 && i % 120 < 16 && !score_slices ? starfox::input::start : 0;
-            } else if (initials && i >= 73591) {
+            } else if (initials && !type_initials && i >= 73591) {
                 // Retain the original loss route's final turn. Continuing
                 // the victory route's rapid fire here also types initials.
                 buttons = starfox::input::b | starfox::input::y | starfox::input::right;

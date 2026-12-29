@@ -72,7 +72,7 @@ class PcvrLauncherTests(unittest.TestCase):
 
 
 class AssetBuilderLauncherTests(unittest.TestCase):
-    def run_builder(self, code, *, builder=True, rom=True):
+    def run_builder(self, code, *, builder=True, rom=True, choice="1"):
         with tempfile.TemporaryDirectory(prefix="sfe asset launcher ") as directory:
             root = Path(directory)
             shutil.copyfile(BUILDER_LAUNCHER, root / BUILDER_LAUNCHER.name)
@@ -84,7 +84,7 @@ class AssetBuilderLauncherTests(unittest.TestCase):
             comspec = os.environ.get("COMSPEC", "cmd.exe")
             return subprocess.run(
                 f'"{comspec}" /d /c call BUILD-ASSETS.bat{argument}',
-                cwd=root, env=environment, input="\n", text=True,
+                cwd=root, env=environment, input=choice+"\n", text=True,
                 stdout=subprocess.PIPE, stderr=subprocess.STDOUT, timeout=15)
 
     def check_exit(self, code):
@@ -109,6 +109,13 @@ class AssetBuilderLauncherTests(unittest.TestCase):
 
     def test_negative_failure(self):
         self.check_exit(-1073741819)
+
+    def test_sf2_choice(self):
+        result = self.run_builder(0, choice="2")
+        self.assertEqual(result.returncode, 0, result.stdout)
+        self.assertIn("arg[1]=--starfox2", result.stdout)
+        self.assertIn("arg[2]=retail rom.sfc", result.stdout)
+        self.assertIn("Starfox2-Assets.BIN", result.stdout)
 
     def test_missing_builder(self):
         result = self.run_builder(0, builder=False)

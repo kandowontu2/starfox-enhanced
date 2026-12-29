@@ -1,6 +1,7 @@
 name: 3DS native bring-up checks
 on:
   workflow_dispatch:
+  workflow_call:
   push:
     branches: [codex/3ds-native-bringup]
     paths:

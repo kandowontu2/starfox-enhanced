@@ -35,6 +35,7 @@ class PackageTests(unittest.TestCase):
         self.dsx.write_bytes(header + bytes(36) + icon)
         # Surrounding private files must never be swept into a package.
         (self.root / "Starfox-Assets.BIN").write_bytes(b"PRIVATE-ASSET-SENTINEL")
+        (self.root / "Starfox2-Assets.BIN").write_bytes(b"PRIVATE-SF2-SENTINEL")
         (self.root / "private.sfc").write_bytes(b"PRIVATE-ROM-SENTINEL")
 
     def pack(self, commit=COMMIT):
@@ -46,6 +47,8 @@ class PackageTests(unittest.TestCase):
         self.assertFalse(info["hardware_accepted"])
         self.assertFalse(info["private_assets_included"])
         self.assertEqual(info["source_commit"], COMMIT)
+        self.assertIn(f'STARFOX_RELEASE_VERSION "{info["version"]}"',
+                      (ROOT / "cmake/ReleaseVersion.cmake").read_text(encoding="utf-8"))
         self.assertIn("New Nintendo 3DS", info["target"])
         self.assertNotIn("original", info["target"].lower())
         self.assertEqual(info["supported_models"],

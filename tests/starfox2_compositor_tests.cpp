@@ -416,6 +416,29 @@ int main() {
                 compositor.draw(tilted,expanded,scroll);
                 pitch(1023);compositor.draw(tilted,midpoint,options);
                 require(expanded==midpoint,"Late vertical offsets froze during a camera turn");
+                // A four-tick turn can transfer roll halfway through the
+                // model job. Its next two samples belong to the next job.
+                render::Starfox2Compositor timed_reference;
+                auto timed=scroll;
+                timed.scroll_tick=timed.scroll_sample=1.;
+                pitch(1021);compositor.draw(tilted,expanded,timed);
+                ++timed.scroll_generation;
+                timed.scroll_tick=timed.scroll_sample=1.0625;
+                compositor.draw(tilted,expanded,timed);
+                auto& pan=tilted.source_scroll[swapped?0:2];
+                const auto original_pan=pan;
+                for(unsigned frame=0;frame<=5;++frame) {
+                    if(frame==2)++timed.scroll_generation;
+                    timed.scroll_alpha=frame<2?.5+frame*.25:(frame-2)*.25;
+                    timed.scroll_sample=timed.scroll_tick=1.09375+frame/64.;
+                    pitch(1);pan=original_pan;
+                    if(frame>=1)for(auto& value:pan)value+=8;
+                    compositor.draw(tilted,expanded,timed);
+                    pitch((1021+std::min(frame,4U))&1023U);pan=original_pan;
+                    if(frame>=1)for(auto& value:pan)value+=2*(frame-1);
+                    timed_reference.draw(tilted,midpoint,options);
+                    require(expanded==midpoint,"Pan or tilt snapped when a model job split two camera transfers");
+                }
             }
             {
                 render::Starfox2Compositor reference;
@@ -720,6 +743,15 @@ int main() {
                     const bool artwork=(x>=33 && x<65) || (x>=68 && x<=178);
                     require((wide[i]==255 && wide[i+1]==255 && wide[i+2]==0)==!artwork,
                         "Radio artwork hid animated geometry outside its bounds or lost priority");
+                }
+                for(unsigned sy:{radio-1,radio+39}) {
+                    paint(177,sy,14);paint(178,sy,0);
+                }
+                compositor.draw(speaking,wide,dialog);
+                for(unsigned sy:{radio-1,radio+39})for(unsigned sx:{69U,176U,177U,178U}) {
+                    const auto i=(std::size_t((16+sy)*scale)*canvas+origin+16+sx)*scale*4;
+                    require((wide[i]==255 && wide[i+1]==255 && wide[i+2]==0)==(sx==178),
+                        "Post-title transmission lost its panel or covered the outer notch");
                 }
             }
             std::fill_n(world.write_coverage_data(),world.pixels().size(),std::uint8_t{0});
