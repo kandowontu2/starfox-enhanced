@@ -172,6 +172,7 @@ void benchmark() {
         std::cout << layer << ',' << draws << ',' << elapsed << ',' << std::hex << hash << std::dec << '\n';
     }
 }
+#ifndef STARFOX_SCENE_SOURCE_ONLY
 void large_recording_parity() {
     RowWorkers workers;workers.set_worker_count(8);
     BackgroundRenderer serial,parallel;parallel.row_workers=&workers;
@@ -268,6 +269,7 @@ void source_parallel(const char* rom_path,const char* symbols_path) {
     }
     std::cout<<(ex?"EX":"Original")<<" live BG2 worker parity: "<<samples<<" native/wide/ultrawide, 1x/2x and ground-history samples\n";
 }
+#endif
 void native_row_contract() {
     const auto require = [](bool value) {
         if (!value) throw std::runtime_error("native indexed row ownership/eligibility changed");
@@ -302,9 +304,11 @@ void native_row_contract() {
 
 int main(int argc, char** argv) try {
     if (argc == 2 && std::string_view(argv[1]) == "--benchmark") { benchmark(); return 0; }
+#ifndef STARFOX_SCENE_SOURCE_ONLY
     if (argc == 2 && std::string_view(argv[1]) == "--parallel-benchmark") { parallel_benchmark(); return 0; }
     if (argc == 4 && std::string_view(argv[1]) == "--source-benchmark") { parallel_benchmark(argv[2],argv[3]); return 0; }
     if (argc == 4 && std::string_view(argv[1]) == "--source-parallel") { source_parallel(argv[2],argv[3]); return 0; }
+#endif
     native_row_contract();
     check_background_surface_cases([](const auto& p,unsigned width,bool enabled,auto bounds) {
         Framebuffer frame(width,224);
@@ -313,7 +317,9 @@ int main(int argc, char** argv) try {
             enabled?bounds:std::array<unsigned,2>{});
         return frame.pixels();
     });
+#ifndef STARFOX_SCENE_SOURCE_ONLY
     large_recording_parity();
+#endif
     check_tunnel_margins([](const auto& p,unsigned width,unsigned scale,bool extend) {
         Framebuffer f(width,224,scale);
         BackgroundRenderer{}.draw_bg2(p,p.bg2_scroll_x,p.bg2_scroll_y,f,TilePriorityPass::all,int(width)/2-128,
@@ -382,6 +388,7 @@ int main(int argc, char** argv) try {
         std::cout<<"Mode 2 offset-per-tile: columns follow each scanline's fine scroll\n";
     }
     const auto digest = oracle_trace();
+#ifndef STARFOX_SCENE_SOURCE_ONLY
     RowWorkers workers;
     for(unsigned count:{1U,2U,4U,8U}) {
         workers.set_worker_count(count);
@@ -389,6 +396,7 @@ int main(int argc, char** argv) try {
             throw std::runtime_error("Threaded BG2 changed pixels/tags/coverage/dither or ordered commands");
     }
     std::cout<<"BG2 worker parity: serial/1/2/4/8 workers match the independent source trace\n";
+#endif
     // Filled from a separate executable built BEFORE changing the renderer:
     // background_renderer.cpp SHA256 450af058b47c38fd096b7416782f1b3ab
     // dcdd428b847388391a68958e7d587d0, GNU 13.2 / -O2 / c++20.

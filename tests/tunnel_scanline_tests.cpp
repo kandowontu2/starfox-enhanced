@@ -115,6 +115,7 @@ void benchmark() {
 } // namespace
 int main(int argc, char** argv) try {
     if (argc == 2 && std::string_view{argv[1]} == "--benchmark") { benchmark(); return 0; }
+#ifndef STARFOX_SCENE_SOURCE_ONLY
     if(argc>=3 && argc<=5) {
         const auto rom=starfox::assets::RomImage::load(argv[1]);
         const auto symbols=starfox::assets::SymbolMap::load(argv[2]);
@@ -194,6 +195,7 @@ int main(int argc, char** argv) try {
             <<", native 256 columns exact below top guard="<<(guard?10:0)<<'\n';
         return 0;
     }
+#endif
     const auto hash = trace();
 #ifndef STARFOX_TUNNEL_LEGACY_ORACLE
     // Pin this from the separate pre-optimization executable, not from the new path.
