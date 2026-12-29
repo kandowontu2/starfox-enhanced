@@ -980,7 +980,7 @@ void fill_source_textured_polygon(
             };
             const int step=std::abs(a.point.z-b.point.z)<1e-8 ? x2-x1+1 : 8;
             for(int x=x1;x<=x2;x+=step) {
-                const int last=std::min(x2,x+step-1);
+                const int last=std::min<std::int32_t>(x2,x+step-1);
                 const auto start=sample(x),end=sample(last);
                 const auto q=[](double v){return simulation::wrap16(std::lround(v));};
                 const auto divisor=std::max(1,last-x);
