@@ -47,6 +47,10 @@ int main(int argc, char** argv) {
             // held five slices longer to exercise the last-pilot loss route.
             if (initials && i >= 77567) {
                 buttons = i > 81000 && i % 120 < 16 && !score_slices ? starfox::input::start : 0;
+            } else if (initials && i >= 73591) {
+                // Retain the original loss route's final turn. Continuing
+                // the victory route's rapid fire here also types initials.
+                buttons = starfox::input::b | starfox::input::y | starfox::input::right;
             } else if (initials && i >= 70092 && i < 70097) {
                 if (!final_base) throw std::runtime_error("Missing final approach");
             } else if (!ending) {

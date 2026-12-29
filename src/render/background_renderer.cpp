@@ -41,6 +41,12 @@ struct BackgroundBands {
 };
 template<class Body> void background_bands(RowWorkers* workers,
     std::uint32_t rows,bool parallel,const Body& body,std::uint32_t step=8U) {
+#if defined(STARFOX_SCENE_SOURCE_ONLY)
+    // The standalone cartridge rasterizer has no desktop worker pool.
+    (void)workers;
+    (void)parallel;
+    body(BackgroundBands{nullptr,rows,step});
+#else
     if(!parallel || !workers || workers->worker_count()==1U) {
         body(BackgroundBands{nullptr,rows,step});return;
     }
@@ -48,6 +54,7 @@ template<class Body> void background_bands(RowWorkers* workers,
     workers->parallel_rows(rows,[&](std::uint32_t,std::uint32_t) {
         body(BackgroundBands{&next,rows,step});
     });
+#endif
 }
 
 std::uint16_t vram_word(
