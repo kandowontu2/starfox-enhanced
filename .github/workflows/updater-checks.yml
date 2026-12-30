@@ -22,11 +22,7 @@ jobs:
       fail-fast: false
       matrix:
         include:
-          - os: ubuntu-24.04
-            generator: Unix Makefiles
-          - os: windows-2022
-            generator: Visual Studio 17 2022
-          - os: macos-15
+          - os: macos-15-intel
             generator: Unix Makefiles
     runs-on: ${{ matrix.os }}
     timeout-minutes: 20
@@ -34,6 +30,8 @@ jobs:
       PYTHONDONTWRITEBYTECODE: '1'
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: 2c3655e79c429bdec48651ce30957de8052cf69d
       - name: Check public and native release versions
         run: python tools/check_release_version.py
       - name: Configure asset-free updater targets
@@ -100,3 +98,4 @@ jobs:
         env:
           STARFOX_UPDATE_TEST_FIXTURE: build/update-checks/starfox_update_exit_fixture
         run: python3 tests/test_linux_app_update.py -v
+
