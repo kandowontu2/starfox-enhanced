@@ -11,7 +11,7 @@ Codex and AI tools used for programming, testing, documentation and some visual
 assets.
 
 **[Download the latest release](https://github.com/kandowontu2/starfox-enhanced/releases/latest)** ·
-[What's new in 0.9.0](docs/RELEASE-0.9.0.md) ·
+[What's new in 0.0.9](docs/RELEASE-0.0.9.md) ·
 [Settings and controls](https://github.com/kandowontu2/starfox-enhanced/blob/main/docs/SETTINGS-AND-CONTROLS.md) ·
 [Build guide](https://github.com/kandowontu2/starfox-enhanced/blob/main/docs/BUILDING.md) ·
 [Report a bug](https://github.com/kandowontu2/starfox-enhanced/issues)
@@ -39,7 +39,7 @@ For devices needing prepared assets, the release includes a standalone Windows
 mobile users can also select a ROM directly. The Windows builder is a separate
 download; the game can import your ROM without it.
 
-Starting with [0.9.0](https://github.com/kandowontu2/starfox-enhanced/releases/tag/v0.9.0), you can also play **Star Fox 2**
+Starting with [0.0.9](https://github.com/kandowontu2/starfox-enhanced/releases/tag/v0.0.9), you can also play **Star Fox 2**
 using a user-generated `Starfox2-Assets.BIN`. Setup asks for Star Fox first,
 then optionally Star Fox 2.
 See [SF2 setup, controls and validation limits](docs/STARFOX2.md).

@@ -81,12 +81,12 @@ int main(int argc,char** argv) {
             "0.0.8.8.2 client cannot select the 0.0.8.8.3 platform update");
         require(!parse_update_release(fixture("0.0.8.8.3",suffix),"0.0.8.8.3",suffix).newer,
             "0.0.8.8.3 offers itself as an update");
-        const auto sf2=parse_update_release(fixture("0.9.0",suffix),"0.0.8.8.3",suffix);
-        require(sf2.newer && sf2.version=="0.9.0"
-                && sf2.asset_url.ends_with(std::string{"StarFoxEnhanced-0.9.0-"}+suffix),
-            "0.0.8.8.3 client cannot select the 0.9.0 platform update");
-        require(!parse_update_release(fixture("0.9.0",suffix),"0.9.0",suffix).newer,
-            "0.9.0 offers itself as an update");
+        const auto sf2=parse_update_release(fixture("0.0.9",suffix),"0.0.8.8.3",suffix);
+        require(sf2.newer && sf2.version=="0.0.9"
+                && sf2.asset_url.ends_with(std::string{"StarFoxEnhanced-0.0.9-"}+suffix),
+            "0.0.8.8.3 client cannot select the 0.0.9 platform update");
+        require(!parse_update_release(fixture("0.0.9",suffix),"0.0.9",suffix).newer,
+            "0.0.9 offers itself as an update");
     }
     require(!parse_update_release(fixture("0.0.8.8"),"0.0.8.8.1","windows-x64.zip").newer,"hotfix downgrade offered");
     require(parse_update_release(fixture("0.0.8.9"),"0.0.8.8.1","windows-x64.zip").newer,"hotfix blocks next release");

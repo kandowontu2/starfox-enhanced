@@ -35,12 +35,12 @@ def check(root: Path, tag: str | None = None) -> str:
             "UWP output filename is stale")
     for path in ("platform/android/app/build.gradle", "platform/quest/build.gradle"):
         gradle = read(path)
-        require(f"versionName '{version}'" in gradle and "versionCode 22" in gradle,
+        require(f"versionName '{version}'" in gradle and "versionCode 23" in gradle,
                 f"Incorrect Android package version: {path}")
-    require(workflow.count(f"versionCode='22' versionName='{version}'") == 2,
+    require(workflow.count(f"versionCode='23' versionName='{version}'") == 2,
             "Android/Quest CI must validate native and public versions")
-    require('MACOSX_BUNDLE_BUNDLE_VERSION "0.9.0"' in read("CMakeLists.txt")
-            and '.CFBundleVersion == "0.9.0"' in workflow,
+    require('MACOSX_BUNDLE_BUNDLE_VERSION "0.0.9"' in read("CMakeLists.txt")
+            and '.CFBundleVersion == "0.0.9"' in workflow,
             "Apple build version differs from package validation")
     require('set(STARFOX_UWP_BUILD_REVISION "12"' in read("CMakeLists.txt")
             and "[int]$BuildRevision = 12" in read("tools/build_xbox_uwp.ps1"),
